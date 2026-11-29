@@ -29,7 +29,9 @@ body{background:#3f6a2d radial-gradient(circle at 50% 40%,#5d8a3e,#2f5222 75%)}
 #tools button{width:42px;height:42px;border-radius:50%;padding:0;border:0;cursor:pointer;font:500 18px Rubik,sans-serif;display:grid;place-items:center}
 #tools button:focus-visible,.cta:focus-visible,.link:focus-visible,#rotate button:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
 #delta{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 56px);left:50%;transform:translateX(-50%);font-weight:800;font-size:24px;opacity:0;transition:opacity .25s;text-shadow:0 2px 10px rgba(0,0,0,.7);pointer-events:none;font-variant-numeric:tabular-nums}
-#delta.show{opacity:1}#delta.neg{color:#7dff8a}#delta.pos{color:#ff7a6b}
+#delta.show{opacity:1}
+#fps{position:absolute;left:10px;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 100px);font:600 11px Rubik,sans-serif;color:#dde1e8;background:rgba(14,16,20,.7);border-radius:8px;padding:3px 7px;pointer-events:none;font-variant-numeric:tabular-nums}
+.opts select{font:15px Rubik,sans-serif;padding:7px 10px;border-radius:10px;background:#191c23;color:#fff;border:1px solid rgba(255,255,255,.18)}#delta.neg{color:#7dff8a}#delta.pos{color:#ff7a6b}
 #laps{position:absolute;left:12px;top:calc(max(10px,env(safe-area-inset-top)) + 58px);font-size:13px;line-height:1.6;font-variant-numeric:tabular-nums;text-shadow:0 1px 6px rgba(0,0,0,.8);pointer-events:none}
 #count{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(72px,24vw,150px);font-weight:800;color:#ffd23f;text-shadow:0 6px 30px rgba(0,0,0,.55);pointer-events:none;opacity:0;transition:opacity .15s}
 #launch{position:absolute;left:50%;top:22%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;background:rgba(14,16,20,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:20px;padding:14px 18px 12px;pointer-events:none;width:min(300px,80%)}
@@ -280,6 +282,7 @@ button.li{cursor:pointer}button.li:focus-visible{outline:3px solid #ffd23f;outli
     <button class="pill" id="restart" title="Aloita alusta (R)" aria-label="Aloita alusta">↺</button>
     <button class="pill" id="fsBtn" title="Koko näyttö (F)" aria-label="Koko näyttö">⛶</button>
   </div>
+  <div id="fps" hidden></div>
   <div id="delta"></div>
   <div id="laps"></div>
   <div id="count"></div>
@@ -351,6 +354,9 @@ button.li{cursor:pointer}button.li:focus-visible{outline:3px solid #ffd23f;outli
             <label>Näytä haamuauto <input type="checkbox" id="optGhost" checked></label>
             <label>Äänet <input type="checkbox" id="optSound" checked></label>
             <label>Valikkomusiikki <input type="checkbox" id="optMusic" checked></label>
+            <label>Grafiikka <select id="optGfx"><option value="auto">Automaattinen</option><option value="high">Korkea</option><option value="mid">Keskitaso</option><option value="low">Kevyt</option></select></label>
+            <p class="vibmsg" id="gfxInfo"></p>
+            <label>Näytä ruudunpäivitys <input type="checkbox" id="optFps"></label>
             <label>Tärinä <input type="checkbox" id="optVib" checked></label>
             <button id="vibTest" class="link" type="button">Testaa tärinä</button>
             <p id="vibMsg" class="vibmsg" hidden></p>
@@ -431,8 +437,17 @@ function mulberry32(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15
 let R=mulberry32(20261128);
 
 // ---------- Renderöinti ----------
-const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+// ---------- Grafiikkataso ----------
+// Automaattinen: peli mittaa ruudunpäivitystä ajon aikana ja keventää grafiikkaa, jos kuvia tulee alle 50 sekunnissa.
+// Vaikuttaa vain ulkonäköön: ajomalli ja ajat pysyvät samoina.
+const GFX={high:{name:'Korkea',shadow:4096,dpr:2,aa:true,snow:1400,smoke:1},mid:{name:'Keskitaso',shadow:2048,dpr:1.5,aa:true,snow:900,smoke:0.7},low:{name:'Kevyt',shadow:1024,dpr:1,aa:false,snow:500,smoke:0.45}};
+const GFX_ORDER=['high','mid','low'];
+const lsGet=(k,d)=>{try{return localStorage.getItem(k)||d;}catch(e){return d;}};
+let gfxChoice=lsGet('sladi-gfx','auto');if(gfxChoice!=='auto'&&!GFX[gfxChoice])gfxChoice='auto';
+let gfxAuto=lsGet('sladi-gfx-auto','high');if(!GFX[gfxAuto])gfxAuto='high';
+let gfxLevel=gfxChoice==='auto'?gfxAuto:gfxChoice;
+const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:GFX[gfxLevel].aa,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,GFX[gfxLevel].dpr));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 const scene=new THREE.Scene();
@@ -442,7 +457,7 @@ const camera=new THREE.PerspectiveCamera(45,1,0.5,200);
 const target=new THREE.Vector3(0,0,0.4);
 
 const sun=new THREE.DirectionalLight(0xffe2b8,2.5);
-sun.position.set(-14,26,12);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);
+sun.position.set(-14,26,12);sun.castShadow=true;sun.shadow.mapSize.set(GFX[gfxLevel].shadow,GFX[gfxLevel].shadow);
 Object.assign(sun.shadow.camera,{left:-40,right:40,top:45,bottom:-45,near:1,far:120});
 sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;
 scene.add(sun);scene.add(sun.target);
@@ -902,13 +917,14 @@ const SNOWN=1400,snowGeo=new THREE.BufferGeometry(),snowPos=new Float32Array(SNO
 for(let i=0;i<SNOWN;i++){snowPos[i*3]=(Math.random()-.5)*44;snowPos[i*3+1]=Math.random()*22;snowPos[i*3+2]=(Math.random()-.5)*60;}
 snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPos,3));
 const snowPts=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:'#ffffff',size:0.42,transparent:true,opacity:0.9,depthWrite:false,map:flakeTex}));
+let snowN=GFX[gfxLevel].snow;snowGeo.setDrawRange(0,snowN);
 snowPts.frustumCulled=false;snowPts.visible=false;scene.add(snowPts);
 let snowT=0;
 function updateSnow(dt,cx,cz){
   if(!snowPts.visible)return;
   snowT+=dt;
   // Hiutaleet leijuvat alas; koordinaatit kääritään, jotta lunta sataa aina kameran ympärillä
-  for(let i=0;i<SNOWN;i++){
+  for(let i=0;i<snowN;i++){
     let y=snowPos[i*3+1]-dt*(1.6+(i%7)*0.15);if(y<0)y+=22;snowPos[i*3+1]=y;
     let x=snowPos[i*3]+Math.sin(snowT*0.8+i)*dt*0.3;
     if(x-cx>22)x-=44;else if(x-cx<-22)x+=44;snowPos[i*3]=x;
@@ -1301,7 +1317,7 @@ function updateSmoke(dt){
     if((keyIn.brake||touchIn.brake)&&state==='race'&&car.v>5)k=Math.max(k,0.45);
   }
   if(k>0.02){
-    smAcc+=k*dt*28;
+    smAcc+=k*dt*28*GFX[gfxLevel].smoke;
     const sh=Math.sin(car.h),ch=Math.cos(car.h);
     while(smAcc>=1){smAcc-=1;
       for(const side of[-1,1]){const lx=side*0.3*CS,lz=-0.34*CS;emitSmoke(car.x+lx*ch+lz*sh,car.z-lx*sh+lz*ch,k);}
@@ -1877,10 +1893,11 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='0.9.7';
+const APP_VERSION='0.9.8';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'29.11.2026',v:'0.9.7',items:[
+  {d:'29.11.2026',v:'0.9.8',items:[
+    'Automaattinen grafiikkataso: peli keventää grafiikkaa itse, jos ajo nykii. Tason voi valita myös Profiilin asetuksista',
     'Uudet moottoriäänet: vaihteet, täyteläisempi sointi, paukkuva pakoputki kaasua nostaessa ja A-ryhmälle turbo',
     'Puhelimella peli siirtyy automaattisesti koko näytölle',
     'Valikkomusiikki "First Light, First Gear". Sen voi kytkeä pois Profiilin asetuksista',
@@ -1934,6 +1951,16 @@ $('introSkip').addEventListener('click',closeIntro);
 $('introAgain').addEventListener('click',openIntro);
 addEventListener('keydown',e=>{if(introEl.hidden)return;e.stopImmediatePropagation();if(e.key==='Enter'){$('introNext').click();return;}if(e.key==='ArrowRight')introGo(introIdx+1);else if(e.key==='ArrowLeft')introGo(introIdx-1);else if(e.key==='Escape')closeIntro();},true);
 try{if(!localStorage.getItem('sladi-intro'))openIntro();}catch(e){}
+const optGfx=$('optGfx'),optFps=$('optFps');
+optGfx.value=gfxChoice;
+function renderGfxInfo(){const el=$('gfxInfo');if(!el)return;el.hidden=false;el.textContent=gfxChoice==='auto'?'Käytössä nyt: '+GFX[gfxLevel].name+'. Peli keventää grafiikkaa itse, jos ajo nykii.':'Käytössä: '+GFX[gfxLevel].name+'.';}
+optGfx.addEventListener('change',()=>{
+  gfxChoice=optGfx.value;try{localStorage.setItem('sladi-gfx',gfxChoice);}catch(e){}
+  if(gfxChoice==='auto'){gfxAuto='high';try{localStorage.setItem('sladi-gfx-auto','high');}catch(e){}applyGfx('high');}else applyGfx(gfxChoice);
+});
+try{optFps.checked=localStorage.getItem('sladi-fps')==='1';}catch(e){}
+const syncFps=()=>{$('fps').hidden=!optFps.checked;try{localStorage.setItem('sladi-fps',optFps.checked?'1':'0');}catch(e){}};
+optFps.addEventListener('change',syncFps);syncFps();renderGfxInfo();
 function renderProfile(){
   let medals=0,total=0;for(const tid in THEMES){if(THEMES[tid].daily)continue;for(const cid in CARS){total++;if(medalFor(bestTime(tid,cid),tid,cid))medals++;}}
   let w=0,l=0;for(const d of loadDuels()){if(d.status!=='done')continue;const o=duelOutcome(d);if(o==='win')w++;else if(o==='lose')l++;}
@@ -2046,6 +2073,27 @@ function updateVisuals(){
   const prog=Math.max(0,Math.min(1,(car.s-START)/(FIN-START)));
   $('prog').textContent=Math.floor(prog*100)+' %';
 }
+// Grafiikkatason vaihto lennossa (reunojen pehmennys vaihtuu vasta seuraavalla käynnistyksellä)
+function applyGfx(level){
+  if(!GFX[level])return;gfxLevel=level;const g=GFX[level];
+  renderer.setPixelRatio(Math.min(devicePixelRatio,g.dpr));
+  sun.shadow.mapSize.set(g.shadow,g.shadow);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
+  snowN=g.snow;snowGeo.setDrawRange(0,snowN);
+  resize();renderGfxInfo();
+}
+// Mittaus: ajon aikana 3 sekunnin jaksoissa. Jos keskiarvo jää alle 50 kuvaa/s, pudotetaan tasoa yksi pykälä.
+const fpsM={t:0,n:0,skip:0};let fpsShown=0;
+function measureFps(dt){
+  if(dt>0&&dt<1)fpsShown+=(1/dt-fpsShown)*0.1;
+  if(gfxChoice!=='auto'||state!=='race'||document.hidden){fpsM.t=0;fpsM.n=0;fpsM.skip=0;return;}
+  if(fpsM.skip<1){fpsM.skip+=dt;return;}            // ensimmäinen sekunti ohitetaan (lataukset ja käännökset)
+  fpsM.t+=dt;fpsM.n++;
+  if(fpsM.t>=3){
+    const fps=fpsM.n/fpsM.t;fpsM.t=0;fpsM.n=0;
+    const i=GFX_ORDER.indexOf(gfxLevel);
+    if(fps<50&&i<GFX_ORDER.length-1){gfxAuto=GFX_ORDER[i+1];try{localStorage.setItem('sladi-gfx-auto',gfxAuto);}catch(e){}applyGfx(gfxAuto);}
+  }
+}
 // ---------- Lähtövalot ja kierrosmittari ----------
 let litShown=-1,greenT=0,lmsgT;
 function goGreen(){state='race';greenT=performance.now();setCount('AJA!');setTimeout(()=>{if(countShown==='AJA!')setCount('');},700);}
@@ -2069,7 +2117,8 @@ function showLaunch(q){
 }
 function frame(now){
   requestAnimationFrame(frame);
-  const dt=Math.min(0.1,(now-last)/1000);last=now;
+  const rawDt=(now-last)/1000,dt=Math.min(0.1,rawDt);last=now;measureFps(rawDt);
+  if(optFps.checked)$('fps').textContent=Math.round(fpsShown)+' fps · '+GFX[gfxLevel].name;
   if(state==='race'||state==='count'){acc+=dt;while(acc>=DT&&(state==='race'||state==='count')){physics();acc-=DT;if(state==='count'&&car.steps>=0)goGreen();}}
   else if(state==='done'){acc+=dt;while(acc>=DT){coast();acc-=DT;}}
   else acc=0;
