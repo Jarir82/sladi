@@ -1624,7 +1624,9 @@ function updateAudio(dt){
   if(!snd)return;
   const E=ENGINE[carId]||ENGINE.coupe;
   if(snd.car!==carId){snd.car=carId;snd.ws.curve=driveCurve(E.drive);snd.body.gain.value=E.body;snd.lfoG.gain.value=E.am;}
-  const t=AC.currentTime,on=optSound.checked&&(state==='race'||state==='done'||state==='count');
+  // Auton äänet soivat vain ajon aikana: maalin jälkeen ne vaimenevat, kun valikko tulee näkyviin
+  const menuOpen=!$('menu').classList.contains('hide');
+  const t=AC.currentTime,on=optSound.checked&&!menuOpen&&!document.hidden&&(state==='race'||state==='done'||state==='count');
   const gas=(keyIn.gas||touchIn.gas)&&(state==='race'||state==='count')&&car.crashT===0;
   let rpm,gear=snd.gear;
   if(state==='count')rpm=0.12+car.rpm*0.88;
@@ -1875,10 +1877,10 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='0.9.6';
+const APP_VERSION='0.9.7';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'29.11.2026',v:'0.9.6',items:[
+  {d:'29.11.2026',v:'0.9.7',items:[
     'Uudet moottoriäänet: vaihteet, täyteläisempi sointi, paukkuva pakoputki kaasua nostaessa ja A-ryhmälle turbo',
     'Puhelimella peli siirtyy automaattisesti koko näytölle',
     'Valikkomusiikki "First Light, First Gear". Sen voi kytkeä pois Profiilin asetuksista',
