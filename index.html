@@ -148,6 +148,20 @@ details.fr>summary::after{content:'›';flex:none;font-size:20px;color:#5a606b;t
 .arow{display:flex;align-items:center;gap:10px}.arow svg{width:22px;height:22px;fill:none;stroke:#3ddc6a;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .arow span{display:flex;flex-direction:column}.arow b{font-size:14px;color:#fff}.arow small{font-size:12px;color:#a9b0bc}
 .amsg{margin:0;font-size:12.5px;line-height:1.45;border-radius:10px;padding:8px 10px}.amsg.ok{color:#3ddc6a;background:rgba(61,220,106,.1)}.amsg.warn{color:#ffb35c;background:rgba(255,179,92,.1)}
+.seg{display:flex;gap:2px;background:#161920;border:1px solid rgba(255,255,255,.06);border-radius:999px;padding:2px;text-transform:none;letter-spacing:0}
+.seg button{border:0;background:none;color:#8a919d;font:700 11.5px Rubik,sans-serif;padding:5px 10px;border-radius:999px;cursor:pointer;min-height:28px}
+.seg button.on{background:#262a34;color:#ffd23f}.seg button:focus-visible{outline:2px solid #ffd23f}
+.group.lb{padding:4px 0 2px}
+.lbr{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid rgba(255,255,255,.05)}.lbr:first-child{border-top:0}
+.lbr .rk{width:22px;text-align:center;font:800 14px Rubik,sans-serif;color:#8a919d;font-variant-numeric:tabular-nums}
+.lbr .rk.t1{color:#f2c230}.lbr .rk.t2{color:#cfd5dd}.lbr .rk.t3{color:#c98a4b}
+.lbr .av{width:30px;height:30px;font-size:13px}
+.lbr .nm{flex:1;min-width:0;font-size:14px;font-weight:600;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbr .nm small{font-size:11px;font-weight:700;color:#0f1115;background:#ffd23f;border-radius:999px;padding:1px 6px;margin-left:4px}
+.lbr .tm{font-size:14px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}.lbr .tm .md{margin-right:6px}
+.lbr.me{background:rgba(255,210,63,.07)}
+.lbgap{text-align:center;color:#5a606b;font-size:14px;line-height:1;padding:2px 0}
+.lbfoot{margin:4px 14px 8px;font-size:11px;color:#6f7682}
+.group.lb .empty{padding:16px 14px}
 [hidden]{display:none!important}
 .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;background:linear-gradient(180deg,rgba(12,9,6,.05) 0%,rgba(12,9,6,.35) 45%,rgba(12,9,6,.7) 100%);padding:16px 14px max(16px,env(safe-area-inset-bottom));z-index:5;overflow:auto}
 .overlay.hide{display:none}
@@ -465,6 +479,8 @@ button.li{cursor:pointer}button.li:focus-visible{outline:3px solid #ffd23f;outli
         <div class="carinfo" id="carinfo"></div>
         <div class="lbl"><span>Mitalit</span></div>
         <div class="medals" id="medals" aria-label="Mitalirajat"></div>
+        <div class="lbl"><span>Toplista</span><span class="seg" id="lbSeg" role="tablist" aria-label="Toplistan laajuus"><button data-s="friends" type="button">Kaverit</button><button data-s="all" type="button" class="on">Kaikki</button><button data-s="week" type="button">Viikko</button></span></div>
+        <div class="group lb" id="lb"><div class="empty">Ladataan…</div></div>
         <div class="actions">
           <button id="start" class="cta">Aja</button>
           <button id="challengeBtn" class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l9 9M4 4v4M4 4h4M20 4l-9 9M20 4v4M20 4h-4M7 17l-3 3M17 17l3 3M9 15l-2 2M15 15l2 2"/></svg><span>Haasta kaveri</span></button>
@@ -2150,7 +2166,7 @@ carousel($('tracks'),$('tdots'),'t',()=>trackId,id=>selectTrack(id));
 function selectTrack(id){
   buildWorld(id);try{localStorage.setItem('poytaralli-track',trackId);}catch(err){}
   best=loadBest();state='menu';resetCar();clearSkids();clearSmoke();$('result').innerHTML='';$('start').textContent='Aja';$('laps').textContent='';
-  $('shareBox').hidden=true;renderTracks();renderCars();renderMedals();renderChallengeBtn();chaseCam(0,true);
+  $('shareBox').hidden=true;renderTracks();renderCars();renderMedals();renderChallengeBtn();chaseCam(0,true);if(typeof lbLoad==='function')lbLoad();
 }
 function onTrackClick(e){
   const b=e.target.closest('button');if(!b||(state!=='menu'&&state!=='done'))return;
@@ -2180,7 +2196,7 @@ function renderCars(){
 function selectCar(id){
   carId=id;try{localStorage.setItem('poytaralli-car',id);}catch(e){}
   setCarMesh();best=loadBest();state='menu';resetCar();clearSkids();clearSmoke();$('result').innerHTML='';$('start').textContent='Aja';$('laps').textContent='';
-  $('shareBox').hidden=true;renderCars();renderTracks();renderMedals();renderChallengeBtn();chaseCam(0,true);
+  $('shareBox').hidden=true;renderCars();renderTracks();renderMedals();renderChallengeBtn();chaseCam(0,true);if(typeof lbLoad==='function')lbLoad();
 }
 $('cars').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||b.dataset.c===carId||(state!=='menu'&&state!=='done'))return;
@@ -2627,10 +2643,11 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='0.9.36';
+const APP_VERSION='0.9.37';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'29.11.2026',v:'0.9.36',items:[
+  {d:'29.11.2026',v:'0.9.37',items:[
+    'Toplistat: Aja-välilehdellä valitun radan ja auton parhaat ajat, valittavana kaverit, kaikki tai tämä viikko. Oma sijoitus näkyy aina. Palvelin ajaa jokaisen ajon uudelleen, joten listoille pääsevät vain aidot ajat',
     'Google-kirjautuminen: liitä Google-tili Profiilissa, niin ajot, ennätykset ja kisat säilyvät myös uudella puhelimella. Jos tilillä on jo tunnus toisella laitteella, tämän laitteen ajot siirretään sille',
     'Kisakortti kysyy nimimerkin, jos sitä ei ole, joten kaveri näkee kuka ajoi. Kaverit tunnistetaan pilvitunnuksesta, joten saman nimiset eivät sekoitu ja nimimerkin vaihto päivittyy listaan',
     'Rata- ja autokarusellit reagoivat nopeammin: kortti korostuu heti pyyhkäistessä, radat pidetään muistissa ja kuvia ei ladata joka valinnalla uudestaan',
@@ -2746,9 +2763,12 @@ async function cloudFlush(){
   if(!cloud.user||cloud.busy)return;const q=loadJSON(RUNQ,[]);if(!q.length)return;
   cloud.busy=true;
   try{
-    const ok=q.filter(r=>r.time_ms>=10000&&r.time_ms<=600000&&r.inputs);
-    if(ok.length){const{error}=await cloud.sb.from('runs').insert(ok.map(r=>({...r,user_id:cloud.user.id})));if(error)throw error;}
-    saveJSON(RUNQ,loadJSON(RUNQ,[]).slice(q.length));cloud.status='on';cloud.err='';
+    // Palvelin ajaa jokaisen ajon uudelleen ja tallentaa vain aidot ajat; hylätyt (esim. vanha pelin versio) poistuvat jonosta
+    const batch=q.slice(0,50).filter(r=>r.time_ms>=10000&&r.time_ms<=600000&&r.inputs);
+    if(batch.length){const{data,error}=await cloud.sb.functions.invoke('submit-run',{body:{runs:batch}});if(error)throw error;if(!data||!Array.isArray(data.results))throw new Error('submit-run');
+      if(data.results.includes('ok'))lbDirty=true;}
+    saveJSON(RUNQ,loadJSON(RUNQ,[]).slice(Math.min(50,q.length)));cloud.status='on';cloud.err='';
+    if(lbDirty)lbLoad(true);
   }catch(e){cloud.status='offline';cloud.err=String(e.message||e);}
   cloud.busy=false;renderCloud();
   // Lähetyksen aikana jonoon tulleet ajot lähtevät heti perään
@@ -2788,7 +2808,7 @@ async function cloudInit(){
     if(!session){const{data,error}=await cloud.sb.auth.signInAnonymously();if(error)throw error;session=data.session;}
     cloud.user=session.user;cloud.status='on';cloud.err='';
     await cloudAfterLogin();renderCloud();
-    cloudPushNick();await cloudSyncBests();await cloudFlush();cloudPollDuels();cloudFriendNicks();
+    cloudPushNick();await cloudSyncBests();await cloudFlush();cloudPollDuels();cloudFriendNicks();lbLoad();
   }catch(e){cloud.status=cloud.user?'offline':'error';cloud.err=String(e&&e.message||e);}
   renderCloud();
 }
@@ -2848,6 +2868,43 @@ function renderCloud(){
   renderAccount();
 }
 setTimeout(cloudInit,600);
+
+// ---------- Toplistat ----------
+// Vain palvelimella tarkistetut ajot. Lista haetaan valitulle radalle ja autolle; oma sijoitus näkyy aina, vaikka se olisi kärjen ulkopuolella.
+// var: valikko voi kutsua lbLoadia jo ennen kuin tämä lohko on ajettu (esim. kisalinkistä avattaessa)
+var lbScope=(()=>{try{return localStorage.getItem('sladi-lb')||'all';}catch(e){return'all';}})(),lbDirty=false,lbT=0,lbCache={};
+function lbKey(){return trackId+'|'+carId+'|'+lbScope;}
+async function lbLoad(force){
+  if(!lbCache||!$('lb'))return;clearTimeout(lbT);
+  lbT=setTimeout(async()=>{
+    const key=lbKey(),c=lbCache[key];
+    if(c&&!force&&Date.now()-c.at<60000){lbRender(c.rows,key);return;}
+    if(!cloud.user){lbRender(null,key);return;}
+    if(!c)$('lb').innerHTML='<div class="empty">Ladataan…</div>';
+    try{
+      const{data,error}=await cloud.sb.rpc('sladi_leaderboard',{p_track:trackId,p_track_ver:THEMES[trackId].v||'0',p_car:carId,p_phys:physOf(carId),p_scope:lbScope,p_limit:10});
+      if(error)throw error;lbCache[key]={rows:data||[],at:Date.now()};lbDirty=false;
+      if(key===lbKey())lbRender(data||[],key);
+    }catch(e){if(key===lbKey())lbRender(c?c.rows:undefined,key);}
+  },force?0:250);
+}
+function lbRender(rows,key){
+  const el=$('lb');
+  if(rows===null){el.innerHTML='<div class="empty">Toplistat näkyvät, kun pilvitallennus on päällä.</div>';return;}
+  if(rows===undefined){el.innerHTML='<div class="empty">Toplistaa ei saatu ladattua. Yritetään myöhemmin uudestaan.</div>';return;}
+  if(!rows.length){el.innerHTML=`<div class="empty">${lbScope==='friends'?'Ei vielä aikoja kavereilta tällä radalla ja autolla. Haasta kaveri kaksintaisteluun!':lbScope==='week'?'Tällä viikolla ei ole vielä aikoja. Aja ensimmäisenä!':'Ei vielä aikoja. Aja ensimmäisenä!'}</div>`;return;}
+  const tot=rows[0].total;let prev=0,html='';
+  for(const r of rows){
+    if(r.rank>prev+1)html+='<div class="lbgap">⋯</div>';prev=r.rank;
+    const m=medalFor(r.time_ms/1000,trackId,carId);
+    html+=`<div class="lbr${r.is_me?' me':''}"><span class="rk${r.rank<=3?' t'+r.rank:''}">${r.rank}</span>${avHtml(r.nick)}<span class="nm">${esc(r.nick)}${r.is_me?' <small>sinä</small>':''}</span><span class="tm">${md(m)}${fmt(r.time_ms/1000)}</span></div>`;
+  }
+  html+=`<p class="lbfoot">${tot} ${tot===1?'kuljettaja':'kuljettajaa'} · ${esc(THEMES[trackId].name)} · ${esc(CARS[carId].name)}</p>`;
+  el.innerHTML=html;
+}
+function lbSeg(){[...$('lbSeg').children].forEach(b=>{const on=b.dataset.s===lbScope;b.classList.toggle('on',on);b.setAttribute('aria-selected',on);});}
+$('lbSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;lbScope=b.dataset.s;try{localStorage.setItem('sladi-lb',lbScope);}catch(err){}lbSeg();lbLoad();});
+lbSeg();
 // ---------- Kaksintaistelut pilven kautta ----------
 // Kutsu kulkee yhä linkkinä. Haastaja kirjaa kisan pilveen lähettäessään sen, ja kun kaveri on ajanut, hänen tuloksensa
 // tallentuu pilveen. Haastajan peli hakee valmiit tulokset itse, joten paluulinkkiä ei tarvita. Ilman yhteyttä toimii vanha linkkitapa.
