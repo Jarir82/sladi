@@ -18,6 +18,7 @@ ja pelaaja säätää vain vauhtia kaasulla ja jarrulla. Liian kova vauhti mutka
 | `index.html` | Koko peli (three.js ladataan jsDelivr-CDN:stä) |
 | `assets/tracks/` | Ratakorttien kuvat |
 | `assets/cars/` | Autokorttien kuvat |
+| `assets/audio/` | Valikkomusiikki |
 | `icons/` | Sovelluskuvakkeet |
 | `manifest.webmanifest` | Kotinäytölle asennuksen tiedot |
 | `sw.js` | Välimuisti offline-käyttöön |
