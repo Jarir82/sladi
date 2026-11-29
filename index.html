@@ -131,6 +131,13 @@ details.fr>summary::after{content:'›';flex:none;font-size:20px;color:#5a606b;t
 .crow{display:flex;gap:12px;align-items:flex-start}.ctext{display:flex;flex-direction:column;gap:3px}.ctext b{font-size:14px;color:#fff}.ctext small{font-size:12.5px;color:#a9b0bc;line-height:1.4}
 .cdot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:4px;background:#6f7682}.cdot.ok{background:#3ddc6a;box-shadow:0 0 8px rgba(61,220,106,.6)}.cdot.wait{background:#ffd23f}.cdot.err{background:#ff6b5b}
 .cid{margin:6px 0 0 22px;font-size:11px;color:#5a606b;font-variant-numeric:tabular-nums}.cid:empty{display:none}
+.toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:7;display:flex;align-items:center;gap:10px;width:min(400px,calc(100% - 24px));padding:10px 12px;border-radius:16px;background:#1d212a;border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 40px rgba(0,0,0,.5);color:#fff;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;cursor:pointer}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast.win{border-color:rgba(61,220,106,.5)}.toast.lose{border-color:rgba(255,107,91,.45)}
+.toast>span:not(.av){flex:1;display:flex;flex-direction:column;min-width:0}.toast .av{flex:none}.toast.win,.toast.lose,.toast.tie{color:#fff}.toast b{font-size:14px}.toast small{font-size:12px;color:#a9b0bc}
+.toast em{font-style:normal;font-size:12px;font-weight:800;color:#0f1115;background:#ffd23f;border-radius:999px;padding:4px 10px}
+.cs.sent{color:#3ddc6a;font-weight:600}
+.cs.late{color:#ffb35c;font-weight:600}
 [hidden]{display:none!important}
 .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;background:linear-gradient(180deg,rgba(12,9,6,.05) 0%,rgba(12,9,6,.35) 45%,rgba(12,9,6,.7) 100%);padding:16px 14px max(16px,env(safe-area-inset-bottom));z-index:5;overflow:auto}
 .overlay.hide{display:none}
@@ -429,6 +436,7 @@ button.li{cursor:pointer}button.li:focus-visible{outline:3px solid #ffd23f;outli
   <div id="dash"><div class="spd"><b id="spd">0</b><small>km/h</small></div><div class="grip" id="gripBar"><span>PITO</span><div class="segs" id="gripSegs"></div></div></div>
 </div>
 
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 <div id="menu" class="overlay">
   <div class="panel">
     <div class="tabbody" id="tabbody">
@@ -467,7 +475,9 @@ button.li{cursor:pointer}button.li:focus-visible{outline:3px solid #ffd23f;outli
         <div id="duWait" class="group"></div>
         <div class="lbl"><span>Ratkenneet</span><span class="cnt" id="cDone"></span></div>
         <div id="duDone" class="group"></div>
-        <p class="note">Toistaiseksi kaverin pitää lähettää tulos linkillä takaisin. Kirjautumisen myötä tulokset päivittyvät itsestään.</p>
+        <div class="lbl" id="lOld"><span>Vanhentuneet ja perutut</span><span class="cnt" id="cOld"></span></div>
+        <div id="duOld" class="group"></div>
+        <p class="note">Kun pilvitallennus on päällä molemmilla, kaverin tulos päivittyy tänne itsestään. Muuten tulos lähetetään takaisin linkillä.</p>
       </section>
       <section data-tab="kaverit" role="tabpanel" aria-label="Kaverit" hidden>
         <header class="phead"><h2 class="th">Kaverit</h2></header>
@@ -502,7 +512,6 @@ button.li{cursor:pointer}button.li:focus-visible{outline:3px solid #ffd23f;outli
           <button id="vibTest" class="row act" type="button">Testaa tärinä</button>
           <p id="vibMsg" class="rowinfo" hidden></p>
           <button id="introAgain" class="row act" type="button">Näytä esittely</button>
-          <button id="reset" class="row act danger" type="button">Nollaa valitun radan ja auton ennätys</button>
         </div>
         <details class="group news" id="news">
           <summary class="row"><span>Mitä uutta <span class="newdot" id="newsDot" hidden>Uutta</span></span></summary>
@@ -2046,7 +2055,6 @@ $('c').addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('blur',()=>{keyIn.gas=keyIn.brake=false;pointers.clear();syncTouch();});
 $('start').addEventListener('click',startRace);
 $('restart').addEventListener('click',()=>{if(state!=='menu')startRace();});
-$('reset').addEventListener('click',()=>{best=null;try{localStorage.removeItem(trackKey());}catch(e){}$('result').innerHTML='';$('best').textContent='–';renderChallengeBtn();renderTracks();renderMedals();});
 // Nimimerkki haasteita varten
 const nick=$('nick');
 try{nick.value=localStorage.getItem('poytaralli-nick')||'';}catch(e){}
@@ -2332,7 +2340,16 @@ function decName(s){const b=[];for(let i=0;i+1<s.length;i+=2)b.push(parseInt(s.s
 const myName=()=>nick.value.trim().slice(0,16)||'Kaveri';
 const DKEY='sladi-duels';
 // Ratkenneet kisat säilyvät historiassa; keskeneräiset vain, jos ne on ajettu nykyisellä ajomallilla
-const loadDuels=()=>loadJSON(DKEY,[]).filter(d=>d.status==='done'||d.phys===physOf(d.car));
+const OVER=new Set(['done','expired','cancelled']);
+const loadDuels=()=>loadJSON(DKEY,[]).filter(d=>OVER.has(d.status)||d.phys===physOf(d.car));
+// Kaksintaistelu vanhenee, jos sitä ei ratkaista 7 päivässä (haastajalla lähetyksestä, kaverilla pilven ilmoittamasta ajasta)
+const DUEL_DAYS=7,DAY=864e5;
+const duelExpiry=d=>d.expiresAt||((d.sentAt||d.created||Date.now())+DUEL_DAYS*DAY);
+function expireDuels(){
+  const all=loadJSON(DKEY,[]);let ch=false;
+  for(const d of all)if((d.status==='open'||d.status==='sent')&&Date.now()>duelExpiry(d)){d.status='expired';d.updated=Date.now();ch=true;}
+  if(ch)saveJSON(DKEY,all);return ch;
+}
 function saveDuel(d){const all=loadDuels().filter(x=>!(x.id===d.id&&x.role===d.role));d.updated=Date.now();all.unshift(d);saveJSON(DKEY,all.slice(0,60));}
 function getDuel(id,role){return loadDuels().find(x=>x.id===id&&x.role===role)||null;}
 let duel=null;            // {id,role} = aktiivinen kaksintaistelu
@@ -2352,6 +2369,7 @@ function enterDuel(d){
   if(d.car!==carId)selectCar(d.car);
   duel={id:d.id,role:d.role};$('result').innerHTML='';$('shareBox').hidden=true;
   renderChallengeBtn();updateBadge();showTab('aja');
+  if(typeof cloudDuelInfo==='function')cloudDuelInfo(d);
 }
 function exitDuel(){duel=null;$('shareBox').hidden=true;renderChallengeBtn();}
 function newDuel(){
@@ -2361,7 +2379,7 @@ function newDuel(){
 }
 // Uusintaottelu: uusi kisa samalla radalla ja autolla samaa kaveria vastaan. Kumpi tahansa voi aloittaa sen.
 function duelRematch(){
-  const o=activeDuel();if(!o||o.status!=='done')return;
+  const o=activeDuel();if(!o||!OVER.has(o.status))return;
   const d={id:Math.random().toString(36).slice(2,8).padEnd(6,'0'),role:'host',opp:o.opp||null,rematchOf:o.id,track:o.track,car:o.car,ver:THEMES[o.track].v||'0',tries:0,mine:null,their:null,status:'open',phys:physOf(o.car),created:Date.now()};
   saveDuel(d);$('result').innerHTML='';enterDuel(d);
 }
@@ -2382,14 +2400,25 @@ function duelReveal(auto){
   const d=activeDuel();if(!d||d.role!=='guest')return;
   d.status='done';saveDuel(d);buzz(duelOutcome(d)==='win'?[40,40,40,40,120]:[120]);
   renderChallengeBtn();updateBadge();
-  if(d.mine)showShare(duelLink('vastaus',d),`Lähetä tulos takaisin: ${d.opp}`,`Lähetä tämä linkki takaisin kaverillesi (${d.opp}), niin tulos päivittyy myös hänelle.`,auto);
+  // Tulos pilven kautta haastajalle; jos se ei onnistu, tarjotaan paluulinkki kuten ennen
+  cloudDuelAnswer(d).then(r=>{
+    const x=getDuel(d.id,'guest');
+    if(r==='ok'){if(x){x.cloudSent=true;saveDuel(x);}if(duel&&duel.id===d.id){$('shareBox').hidden=true;renderChallengeBtn();}}
+    else if(r==='expired'||r==='cancelled'){if(x){x.cloudLate=r;saveDuel(x);}if(duel&&duel.id===d.id)renderChallengeBtn();}
+    else if(d.mine)showShare(duelLink('vastaus',d),`Lähetä tulos takaisin: ${d.opp}`,`Lähetä tämä linkki takaisin kaverillesi (${d.opp}), niin tulos päivittyy myös hänelle.`,auto);
+  });
+}
+function duelCancel(d){
+  if(!confirm('Perutaanko kisa? Kaveri ei voi enää ajaa sitä.'))return;
+  d.status='cancelled';saveDuel(d);if(typeof cloudDuelCancel==='function')cloudDuelCancel(d);
+  $('shareBox').hidden=true;renderChallengeBtn();updateBadge();
 }
 function duelSend(){
   const d=activeDuel();if(!d||d.role!=='host'||!d.mine)return;
-  if(d.status==='open'){d.status='sent';saveDuel(d);}
-  renderChallengeBtn();updateBadge();
+  if(d.status==='open'){d.status='sent';d.sentAt=Date.now();saveDuel(d);}
+  renderChallengeBtn();updateBadge();cloudDuelOpen(d);
   showShare(duelLink(d.rematchOf?'uusinta':'kisa',d),d.rematchOf?`Sladi-uusintaottelu: ${THEMES[d.track].name}, ${carName(d.car)}. Katsotaan, kumpi on nyt nopeampi! Aikani paljastuu, kun olet ajanut.`:`Sladi-kaksintaistelu: ${THEMES[d.track].name}, ${carName(d.car)}. Pystytkö parempaan? Aikani paljastuu, kun olet ajanut.`,
-    'Lähetä linkki kaverille. Hän ajaa samaa rataa samalla autolla ja näkee aikasi vasta, kun on ajanut itse.'+(nick.value.trim()?'':' Vinkki: lisää nimimerkki Profiili-välilehdellä, niin kaveri näkee, kuka haastaa.'));
+    'Lähetä linkki kaverille. Hän ajaa samaa rataa samalla autolla ja näkee aikasi vasta, kun on ajanut itse.'+(cloud.user?' Hänen tuloksensa päivittyy tänne itsestään.':'')+(nick.value.trim()?'':' Vinkki: lisää nimimerkki Profiili-välilehdellä, niin kaveri näkee, kuka haastaa.'));
 }
 async function showShare(url,text,msg,noSheet){
   $('shareLink').value=url;$('shareBox').hidden=false;$('shareMsg').textContent=msg;
@@ -2406,28 +2435,35 @@ function renderChallengeBtn(){
   const d=activeDuel(),el=$('challenge'),btn=$('challengeBtn'),st=$('start');
   if(duel&&!d)duel=null;
   btn.hidden=!!d;
-  const lock=!!(d&&d.status!=='done');$('tracks').classList.toggle('locked',lock);$('cars').classList.toggle('locked',lock);$('tdots').hidden=lock;$('cdots').hidden=lock;requestAnimationFrame(()=>{centerTrack(false);centerCar(false);});
+  const lock=!!(d&&!OVER.has(d.status));$('tracks').classList.toggle('locked',lock);$('cars').classList.toggle('locked',lock);$('tdots').hidden=lock;$('cdots').hidden=lock;requestAnimationFrame(()=>{centerTrack(false);centerCar(false);});
   if(!d){el.hidden=true;st.hidden=false;if(st.textContent.startsWith('Aja kisa'))st.textContent='Aja';return;}
   el.hidden=false;el.className='challenge duel';
   const head=`<div class="dk">Kaksintaistelu · ${esc(THEMES[d.track].name)} · ${esc(carName(d.car))}</div>`;
   const left=TRIES-d.tries,mine=d.mine?fmt(d.mine.t):'–';
   const pips=`<div class="pips" aria-label="Yrityksiä käytetty ${d.tries}/${TRIES}">${Array.from({length:TRIES},(_,i)=>`<i class="${i<d.tries?'used':''}"></i>`).join('')}<span>Paras: <b>${mine}</b></span></div>`;
   let body='',acts='';
-  if(d.status==='done'){
+  if(d.status==='expired'||d.status==='cancelled'){
+    body=`<div class="cs">${d.status==='cancelled'?'Peruit tämän kisan.':d.role==='host'?`Kisa vanheni, koska kukaan ei ajanut sitä ${DUEL_DAYS} päivässä.`:`Kisa vanheni ennen kuin ehdit ajaa sen.`}</div>${d.mine?`<div class="ct">${mine}</div>`:''}`;
+    acts=`<button class="sec small hot" data-act="rematch">Haasta uudestaan</button><button class="link" data-act="exit">Sulje</button>`;
+    st.hidden=false;if(st.textContent.startsWith('Aja kisa'))st.textContent='Aja';
+  }else if(d.status==='done'){
     const o=duelOutcome(d),opp=esc(d.opp||'Kaveri');
     const diff=d.mine&&d.their?` (${sfmt(Math.abs(d.mine.t-d.their.t)).slice(1)} s)`:'';
     body=`<div class="vs ${o}">${o==='win'?'Voitit'+diff+'!':o==='lose'?'Hävisit'+diff:'Tasapeli!'}</div>
       <div class="duo"><div><small>Sinä</small><b>${mine}</b></div><div><small>${opp}</small><b>${d.their?fmt(d.their.t):'–'}</b></div></div>`;
-    acts=`<button class="sec small hot" data-act="rematch">${o==='lose'?'Vaadi uusintaottelu':'Uusintaottelu'}</button>`+(d.role==='guest'&&d.mine?`<button class="sec small" data-act="reply">Lähetä tulos takaisin</button>`:'')+`<button class="link" data-act="exit">Sulje</button>`;
+    if(d.role==='guest'&&d.cloudSent)body+=`<div class="cs sent">Tulos välitettiin kaverillesi automaattisesti.</div>`;
+    if(d.role==='guest'&&d.cloudLate)body+=`<div class="cs late">${d.cloudLate==='cancelled'?'Kaveri oli perunut kisan, joten tulosta ei välitetty.':'Kisa ehti vanhentua, joten tulosta ei välitetty kaverille.'}</div>`;
+    acts=`<button class="sec small hot" data-act="rematch">${o==='lose'?'Vaadi uusintaottelu':'Uusintaottelu'}</button>`+(d.role==='guest'&&d.mine&&!d.cloudSent?`<button class="sec small" data-act="reply">Lähetä tulos takaisin</button>`:'')+`<button class="link" data-act="exit">Sulje</button>`;
     st.hidden=false;if(st.textContent.startsWith('Aja kisa'))st.textContent='Aja';
   }else if(d.role==='host'&&d.status==='sent'){
-    body=`<div class="cs">Kisa on lähetetty. Kun kaveri on ajanut, hän lähettää sinulle vastauslinkin, ja tulos paljastuu.</div><div class="ct">${mine}</div>`;
-    acts=`<button class="sec small" data-act="send">Näytä linkki uudestaan</button><button class="link" data-act="exit">Poistu kisasta</button>`;
+    body=`<div class="cs">${d.cloud?'Kisa on lähetetty. Kun kaveri on ajanut, tulos päivittyy tänne itsestään.':'Kisa on lähetetty. Kun kaveri on ajanut, hän lähettää sinulle vastauslinkin, ja tulos paljastuu.'}</div><div class="ct">${mine}</div>`;
+    const dl=Math.max(0,Math.ceil((duelExpiry(d)-Date.now())/DAY));body+=`<div class="cs">Kisa vanhenee ${dl<=1?'vuorokauden':dl+' päivän'} kuluttua, jos kukaan ei aja sitä.</div>`;
+    acts=`<button class="sec small" data-act="send">Näytä linkki uudestaan</button><button class="sec small" data-act="cancel">Peru kisa</button><button class="link" data-act="exit">Poistu kisasta</button>`;
     st.hidden=false;if(st.textContent.startsWith('Aja kisa'))st.textContent='Aja';
     btn.hidden=true;
   }else{
     if(d.role==='host')body=d.rematchOf?`<div><b>Uusintaottelu</b>${d.opp?` vastaan ${esc(d.opp)}`:''}</div><div class="cs">Aja paras aikasi ja lähetä kisa takaisin. Sama rata, sama auto ja taas 3 yritystä.</div>${pips}`:`<div class="cs">Aja paras aikasi, ja lähetä sitten kisa kaverille. Hän ajaa samaa rataa samalla autolla eikä näe aikaasi etukäteen.</div>${pips}`;
-    else body=`<div><b>${esc(d.opp||'Kaveri')}</b> ${d.rematchOf?'vaatii uusintaottelun':'haastaa sinut'}</div><div class="cs">Hänen aikansa on piilossa ja paljastuu, kun lopetat. Sinulla on ${TRIES} yritystä.</div>${pips}`;
+    else{const dl=d.expiresAt?Math.max(0,Math.ceil((d.expiresAt-Date.now())/DAY)):null;body=`<div><b>${esc(d.opp||'Kaveri')}</b> ${d.rematchOf?'vaatii uusintaottelun':'haastaa sinut'}</div><div class="cs">Hänen aikansa on piilossa ja paljastuu, kun lopetat. Sinulla on ${TRIES} yritystä.${dl!=null?` Vastaa ${dl<=1?'vuorokauden':dl+' päivän'} sisällä.`:''}</div>${pips}`;}
     if(d.mine)acts=d.role==='host'?`<button class="sec small hot" data-act="send">Lähetä kisa kaverille (${mine})</button>`:`<button class="sec small hot" data-act="reveal">Valmis, paljasta tulos</button>`;
     if(!d.mine&&left<=0)acts+=`<div class="cs">Yritykset loppuivat ilman aikaa.</div>`+(d.role==='guest'?`<button class="sec small" data-act="reveal">Paljasta tulos</button>`:'');
     acts+=`<button class="link" data-act="exit">Poistu kisasta</button>`;
@@ -2440,6 +2476,7 @@ $('challenge').addEventListener('click',e=>{
   const a=b.dataset.act,d=activeDuel();
   if(a==='exit')exitDuel();
   else if(a==='send')duelSend();
+  else if(a==='cancel'&&d)duelCancel(d);
   else if(a==='reveal')duelReveal();
   else if(a==='rematch')duelRematch();
   else if(a==='reply'&&d)showShare(duelLink('vastaus',d),`Lähetä tulos takaisin: ${d.opp}`,`Lähetä tämä linkki takaisin kaverillesi (${d.opp}), niin tulos päivittyy myös hänelle.`);
@@ -2513,12 +2550,15 @@ function duelRow(d){
   if(d.status==='done'){const o=duelOutcome(d),diff=d.mine&&d.their?d.mine.t-d.their.t:null;
     r=`<b>${d.mine?fmt(d.mine.t):'–'}</b><small>vs ${d.their?fmt(d.their.t):'–'}</small><span class="pill ${o}">${o==='win'?'Voitit':o==='lose'?'Hävisit':'Tasapeli'}${diff!=null&&o!=='tie'?' '+sfmt(diff):''}</span>`;}
   else if(d.status==='sent')r=`<b>${fmt(d.mine.t)}</b><span class="pill wait">Odottaa kaveria</span>`;
+  else if(d.status==='expired'||d.status==='cancelled')r=`<b>${d.mine?fmt(d.mine.t):'–'}</b><span class="pill wait">${d.status==='expired'?'Vanheni':'Peruttu'}</span>`;
   else r=`<span class="tries">${Array.from({length:TRIES},(_,k)=>`<i class="${k<d.tries?'used':''}"></i>`).join('')}</span><span class="go">${d.role==='guest'?'Aja':'Jatka'} ›</span>`;
   const who=d.role==='host'&&d.status!=='done'?(d.rematchOf&&d.opp?'Uusinta: '+esc(d.opp):'Oma kisa'):(d.rematchOf?opp+' (uusinta)':opp);
   return `<button class="li${d.status==='open'?' hot':''}" data-id="${d.id}" data-role="${d.role}">${avHtml(d.role==='host'&&!d.opp?myName():d.opp)}<span class="l"><b>${who}</b><small>${sub}</small></span><span class="r">${r}</span></button>`;
 }
 function renderChallenges(){
-  const all=loadDuels(),turn=all.filter(d=>d.status==='open'),wait=all.filter(d=>d.status==='sent'),done=all.filter(d=>d.status==='done');
+  expireDuels();
+  const all=loadDuels(),turn=all.filter(d=>d.status==='open'),wait=all.filter(d=>d.status==='sent'),done=all.filter(d=>d.status==='done'),old=all.filter(d=>d.status==='expired'||d.status==='cancelled');
+  $('duOld').innerHTML=old.map(duelRow).join('');$('duOld').hidden=$('lOld').hidden=!old.length;$('cOld').textContent=old.length||'';
   $('duTurn').innerHTML=turn.length?turn.map(duelRow).join(''):`<div class="empty">Ei avoimia kisoja. Kun avaat kaverin kisalinkin, se näkyy täällä.</div>`;
   $('duWait').innerHTML=wait.length?wait.map(duelRow).join(''):`<div class="empty">Ei lähetettyjä kisoja odottamassa.</div>`;
   $('duDone').innerHTML=done.length?done.map(duelRow).join(''):`<div class="empty">Ratkenneet kaksintaistelut näkyvät täällä.</div>`;
@@ -2551,10 +2591,13 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='0.9.29';
+const APP_VERSION='0.9.33';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'29.11.2026',v:'0.9.29',items:[
+  {d:'29.11.2026',v:'0.9.33',items:[
+    'Kaksintaistelut vanhenevat, jos niitä ei ajeta 7 päivässä, ja odottavan kisan voi perua. Kaveri näkee, kauanko kisaan ehtii vastata. Vanhentuneet ja perutut kisat näkyvät Haasteissa omana osionaan',
+    'Ennätyksen nollausnappi poistettiin Profiilista, koska pilvitallennus palauttaisi ennätyksen joka tapauksessa',
+    'Kaksintaistelut pilven kautta: kun kaveri on ajanut kisasi, tulos päivittyy sinulle itsestään ilman paluulinkkiä, ja saat siitä ilmoituksen. Ilman yhteyttä toimii vanha linkkitapa',
     'Pilvitallennus: peli luo nimettömän tunnuksen, ja maaliin ajetut ajot sekä ennätykset tallentuvat pilveen. Ilman yhteyttä ajot odottavat jonossa. Tila näkyy Profiilissa',
     'Valikoita viilattiin: haasteissa näkyvät molempien ajat ja aikaero, yritykset palkkeina ja Aja-nappi omalla vuorolla. Kaverin rivin avaamalla näet viimeisimmät kisat ja voittoputket, ja yhteenvedossa on voittoprosentti. Profiilissa on mitaleista kertyvä kuljettajataso',
     'Suomen järvet uusittiin: rannassa vaalea matala vesi ja keskellä syvä sininen, liikkuva aallokko, taivaan heijastus ja auringon välke. Rannoilla kasvaa kaisloja ja vedessä lumpeenlehtiä',
@@ -2667,6 +2710,8 @@ async function cloudFlush(){
     saveJSON(RUNQ,loadJSON(RUNQ,[]).slice(q.length));cloud.status='on';cloud.err='';
   }catch(e){cloud.status='offline';cloud.err=String(e.message||e);}
   cloud.busy=false;renderCloud();
+  // Lähetyksen aikana jonoon tulleet ajot lähtevät heti perään
+  if(cloud.status==='on'&&loadJSON(RUNQ,[]).length)setTimeout(cloudFlush,300);
 }
 let nickT=0;
 function cloudPushNick(){clearTimeout(nickT);nickT=setTimeout(async()=>{if(!cloud.user)return;const n=nick.value.trim().slice(0,16)||null;
@@ -2701,7 +2746,7 @@ async function cloudInit(){
     let{data:{session}}=await cloud.sb.auth.getSession();
     if(!session){const{data,error}=await cloud.sb.auth.signInAnonymously();if(error)throw error;session=data.session;}
     cloud.user=session.user;cloud.status='on';cloud.err='';renderCloud();
-    cloudPushNick();await cloudSyncBests();await cloudFlush();
+    cloudPushNick();await cloudSyncBests();await cloudFlush();cloudPollDuels();
   }catch(e){cloud.status=cloud.user?'offline':'error';cloud.err=String(e&&e.message||e);}
   renderCloud();
 }
@@ -2717,8 +2762,70 @@ function renderCloud(){
   const id=$('cloudId');if(id)id.textContent=cloud.user?'Tunnus '+cloud.user.id.slice(0,8):'';
 }
 setTimeout(cloudInit,600);
+// ---------- Kaksintaistelut pilven kautta ----------
+// Kutsu kulkee yhä linkkinä. Haastaja kirjaa kisan pilveen lähettäessään sen, ja kun kaveri on ajanut, hänen tuloksensa
+// tallentuu pilveen. Haastajan peli hakee valmiit tulokset itse, joten paluulinkkiä ei tarvita. Ilman yhteyttä toimii vanha linkkitapa.
+async function cloudDuelOpen(d){
+  if(!cloud.user||!d||!d.mine||d.cloud)return false;
+  try{
+    const{data,error}=await cloud.sb.rpc('sladi_duel_open',{p_id:d.id,p_track:d.track,p_track_ver:d.ver,p_car:d.car,p_phys:physOf(d.car),
+      p_ms:Math.round(d.mine.t*1000),p_inputs:d.mine.run,p_nick:nick.value.trim().slice(0,16)||null,p_rematch_of:d.rematchOf&&d.rematchOf!=='1'?String(d.rematchOf):null});
+    if(error)throw error;
+    if(data==='ok'||data==='exists'){const x=getDuel(d.id,'host');if(x){x.cloud=true;saveDuel(x);}if(duel&&duel.id===d.id)renderChallengeBtn();return true;}
+  }catch(e){}
+  return false;
+}
+async function cloudDuelCancel(d){if(!cloud.user)return;try{await cloud.sb.rpc('sladi_duel_cancel',{p_id:d.id});}catch(e){}}
+async function cloudDuelInfo(d){
+  // Kaveri saa tietää, kauanko kisaan ehtii vastata, ja onko se jo vanhentunut tai peruttu
+  if(!cloud.user||!d||d.role!=='guest'||d.status!=='open')return;
+  try{const{data,error}=await cloud.sb.rpc('sladi_duel_info',{p_id:d.id});if(error||!data||!data.length)return;
+    const r=data[0],x=getDuel(d.id,'guest');if(!x)return;x.expiresAt=new Date(r.expires_at).getTime();
+    if(r.state==='expired'||r.state==='cancelled'){x.status=r.state;x.cloudLate=r.state;}
+    saveDuel(x);if(duel&&duel.id===d.id)renderChallengeBtn();updateBadge();
+  }catch(e){}
+}
+async function cloudDuelAnswer(d){
+  if(!cloud.user)return'offline';
+  try{
+    const{data,error}=await cloud.sb.rpc('sladi_duel_answer',{p_id:d.id,p_ms:d.mine?Math.round(d.mine.t*1000):null,p_inputs:d.mine?d.mine.run:null,p_nick:nick.value.trim().slice(0,16)||null});
+    if(error)throw error;return data;
+  }catch(e){return'offline';}
+}
+let polling=false;
+async function cloudPollDuels(){
+  if(!cloud.user||polling)return;
+  if(expireDuels()){updateBadge();if(duel)renderChallengeBtn();}
+  for(const d of loadDuels())if(d.role==='guest'&&d.status==='open'&&!d.expiresAt)cloudDuelInfo(d);
+  const sent=loadDuels().filter(d=>d.role==='host'&&d.status==='sent');if(!sent.length)return;
+  polling=true;
+  try{
+    for(const d of sent)if(!d.cloud)await cloudDuelOpen(d);
+    const{data,error}=await cloud.sb.from('duels').select('id,opponent_nick,opponent_ms').in('id',sent.map(d=>d.id)).eq('challenger',cloud.user.id).eq('state','done');
+    if(error)throw error;
+    const fresh=[];
+    for(const r of data||[]){const d=getDuel(r.id,'host');if(!d||d.status==='done')continue;
+      d.their={t:r.opponent_ms!=null?r.opponent_ms/1000:null};d.opp=r.opponent_nick||d.opp||'Kaveri';d.status='done';saveDuel(d);fresh.push(d);}
+    if(fresh.length){
+      updateBadge();if(duel&&fresh.some(d=>d.id===duel.id))renderChallengeBtn();
+      if(!document.querySelector('section[data-tab=haasteet]').hidden)renderChallenges();
+      duelToast(fresh[0],fresh.length);
+    }
+  }catch(e){}
+  polling=false;
+}
+function duelToast(d,n){
+  const o=duelOutcome(d),el=$('toast');
+  el.innerHTML=`${avHtml(d.opp)}<span><b>${esc(d.opp||'Kaveri')} ajoi kisasi${n>1?` (+${n-1} muuta)`:''}</b><small>${esc(trackLabel(d.track))} · ${o==='win'?'Voitit!':o==='lose'?'Hävisit':'Tasapeli'}</small></span><em>Katso ›</em>`;
+  el.className='toast show '+o;el.dataset.id=d.id;buzz(o==='win'?[40,40,40,40,120]:[120]);
+  clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),7000);
+}
+$('toast').addEventListener('click',()=>{const el=$('toast');el.classList.remove('show');const d=getDuel(el.dataset.id,'host');if(d&&(state==='menu'||state==='done'))enterDuel(d);});
+setInterval(()=>{if(document.visibilityState==='visible'&&(state==='menu'||state==='done'))cloudPollDuels();},30000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')cloudPollDuels();});
+document.querySelector('.tabbar [data-tab=haasteet]').addEventListener('click',()=>cloudPollDuels());
 
-updateBadge();renderChallengeBtn();
+expireDuels();updateBadge();renderChallengeBtn();
 
 // ---------- Koko näyttö: puhelimella pakotettu ----------
 const docEl=document.documentElement;
