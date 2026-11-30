@@ -2806,7 +2806,7 @@ function duelSend(){
   const d=activeDuel();if(!d||d.role!=='host'||!d.mine)return;
   if(d.status==='open'){d.status='sent';d.sentAt=Date.now();saveDuel(d);}
   renderChallengeBtn();updateBadge();cloudDuelOpen(d);
-  showShare(duelLink(d.rematchOf?'uusinta':'kisa',d),d.rematchOf?`Sladi-uusintaottelu: ${THEMES[d.track].name}, ${carName(d.car)}. Katsotaan, kumpi on nyt nopeampi! Aikani paljastuu, kun olet ajanut.`:`Sladi-kaksintaistelu: ${THEMES[d.track].name}, ${carName(d.car)}. Pystytkö parempaan? Aikani paljastuu, kun olet ajanut.`,
+  showShare(duelLink(d.rematchOf?'uusinta':'kisa',d),d.rematchOf?`Sladi-uusintaottelu: ${trackLabel(d.track)}, ${carName(d.car)}. Katsotaan, kumpi on nyt nopeampi! Aikani paljastuu, kun olet ajanut.`:`Sladi-kaksintaistelu: ${trackLabel(d.track)}, ${carName(d.car)}. Pystytkö parempaan? Aikani paljastuu, kun olet ajanut.`,
     'Lähetä linkki kaverille. Hän ajaa samaa rataa samalla autolla ja näkee aikasi vasta, kun on ajanut itse.'+(cloud.user?' Hänen tuloksensa päivittyy tänne itsestään.':'')+(nick.value.trim()?'':' Vinkki: lisää nimimerkki Profiili-välilehdellä, niin kaveri näkee, kuka haastaa.'));
 }
 async function showShare(url,text,msg,noSheet){
@@ -2827,7 +2827,7 @@ function renderChallengeBtn(){
   const lock=!!(d&&!OVER.has(d.status));$('tracks').classList.toggle('locked',lock);$('cars').classList.toggle('locked',lock);$('tdots').hidden=lock;$('cdots').hidden=lock;requestAnimationFrame(()=>{centerTrack(false);centerCar(false);});
   if(!d){el.hidden=true;st.hidden=false;if(st.textContent.startsWith('Aja kisa'))st.textContent='Aja';return;}
   el.hidden=false;el.className='challenge duel';
-  const head=`<div class="dk">Kaksintaistelu · ${esc(THEMES[d.track].name)} · ${esc(carName(d.car))}</div>`;
+  const head=`<div class="dk">Kaksintaistelu · ${esc(trackLabel(d.track))} · ${esc(carName(d.car))}</div>`;
   const left=TRIES-d.tries,mine=d.mine?fmt(d.mine.t):'–';
   const pips=`<div class="pips" aria-label="Yrityksiä käytetty ${d.tries}/${TRIES}">${Array.from({length:TRIES},(_,i)=>`<i class="${i<d.tries?'used':''}"></i>`).join('')}<span>Paras: <b>${mine}</b></span></div>`;
   let body='',acts='';
@@ -2873,7 +2873,11 @@ $('challenge').addEventListener('input',e=>{
 $('challenge').addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b||(state!=='menu'&&state!=='done'))return;
   const a=b.dataset.act,d=activeDuel();
-  if(a==='exit')exitDuel();
+  if(a==='exit'){
+    // Aloittamaton oma kisa (ei ajettu, ei lähetetty) poistetaan kokonaan, ettei se jää listaan ja merkkiin
+    const d=activeDuel();if(d&&d.role==='host'&&d.status==='open'&&!d.tries&&!d.mine&&!d.sentAt){saveJSON(DKEY,loadDuels().filter(x=>!(x.id===d.id&&x.role==='host')));updateBadge();}
+    exitDuel();
+  }
   else if(a==='send')duelSend();
   else if(a==='cancel'&&d)duelCancel(d);
   else if(a==='reveal')duelReveal();
@@ -2933,7 +2937,8 @@ function showTab(t){
   $('tabbody').scrollTop=0;
 }
 tabBtns.forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
-const trackLabel=tid=>THEMES[tid]?THEMES[tid].name:tid;
+// Kisoissa näytetään maa ja erikoiskoe, esim. "Suomi · EK1 Ouninpohja"
+const trackLabel=tid=>{const t=THEMES[tid];if(!t)return tid;const c=THEMES[t.country||tid];return t.ek?`${c?c.name:t.name} · ${t.ek} ${t.ekName}`:t.name;};
 const dateFi=ms=>{const d=new Date(ms);return d.getDate()+'.'+(d.getMonth()+1)+'.';};
 function updateBadge(){
   const open=loadDuels().filter(d=>d.status==='open').length;
@@ -2944,7 +2949,7 @@ const avHtml=n=>`<span class="av" style="--c:${avColor(n)}">${esc((String(n||'?'
 const TRACK_COL={kaupunki:'#d6452b',suomi:'#1f5fbf',ruotsi:'#f6c400'};
 const tdot=t=>`<i class="tdot" style="--t:${TRACK_COL[t]||'#9aa1ad'}"></i>`;
 function duelRow(d){
-  const opp=esc(d.opp||'Kaveri ei vielä tiedossa'),sub=`${tdot(d.track)}${esc(THEMES[d.track]?THEMES[d.track].name:d.track)} · ${esc(carName(d.car))} · ${dateFi(d.updated||d.created)}`;
+  const opp=esc(d.opp||'Kaveri ei vielä tiedossa'),sub=`${tdot(d.track)}${esc(trackLabel(d.track))} · ${esc(carName(d.car))} · ${dateFi(d.updated||d.created)}`;
   let r='';
   if(d.status==='done'){const o=duelOutcome(d),diff=d.mine&&d.their?d.mine.t-d.their.t:null;
     r=`<b>${d.mine?fmt(d.mine.t):'–'}</b><small>vs ${d.their?fmt(d.their.t):'–'}</small><span class="pill ${o}">${o==='win'?'Voitit':o==='lose'?'Hävisit':'Tasapeli'}${diff!=null&&o!=='tie'?' '+sfmt(diff):''}</span>`;}
@@ -2991,10 +2996,11 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='0.9.56';
+const APP_VERSION='0.9.57';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'30.11.2026',v:'0.9.56',items:[
+  {d:'30.11.2026',v:'0.9.57',items:[
+    'Kaksintaisteluissa näkyy nyt maa ja erikoiskoe (esim. Suomi · EK1 Ouninpohja). Aloittamaton kisa poistuu, kun painat Poistu kisasta',
     'Korjattu: maalissa ENNÄTYS!-teksti mahtuu nyt kokonaan kapealle puhelinnäytölle',
     'Harjulla sataa: vesisade, harmaa taivas ja märkä, kiiltävä tie. Märällä asfaltilla ja soralla pito on heikompi, joten Harjun mitalirajat ja toplista alkavat alusta',
     'Profiilin parhaat ajat on ryhmitelty maittain: maan nimen vieressä ansaitut mitalit, alla maan erikoiskokeet',
