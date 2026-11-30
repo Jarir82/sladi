@@ -2741,8 +2741,8 @@ function updateAudio(dt){
   snd.rollG.gain.setTargetAtTime(on&&car.crashT===0?sq.rg*vr*(1-sq.cr*0.5+sq.cr*Math.random()):0,t,0.012);
   // Ilmavirta kovassa vauhdissa
   const vv=car.v/car.P.vmax;snd.windG.gain.setTargetAtTime(on?0.07*vv*vv:0,t,0.2);snd.windF.frequency.setTargetAtTime(300+500*vv,t,0.2);
-  // Sade: soi koko ajon ajan, valikossa hiljaisempana
-  snd.rainG.gain.setTargetAtTime(optSound.checked&&THEMES[trackId].rain&&!document.hidden?(menuOpen?0.025:0.06):0,t,0.4);
+  // Sade: soi vain ajon aikana (valikossa soi musiikki)
+  snd.rainG.gain.setTargetAtTime(on&&THEMES[trackId].rain?0.06:0,t,0.4);
   // Hypyn alastulo: tömähdys ja tärähdys
   if(racing&&snd.wasAir&&!car.air&&car.v>4){burst(t,0.22,180,'lowpass',0.45);buzz(25);}
   snd.wasAir=racing&&car.air;
@@ -3043,10 +3043,11 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='0.9.64';
+const APP_VERSION='0.9.65';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'30.11.2026',v:'0.9.64',items:[
+  {d:'30.11.2026',v:'0.9.65',items:[
+    'Korjattu: Harjun sateen ääni ei enää soi valikossa musiikin päällä',
     'Vanhentuneet ja perutut kisat voi tyhjentää Haasteista. Kaverilistassa lukee nyt oikein "1 kisa", ja tuloksen yllä lukee johdat, häviöt tai tasan',
     'Erikoiskokeiden painikkeet vaihtuvat heti maan mukana, kun karusellia vieritetään',
     'Äänet: renkaiden vierintä pinnan mukaan (sora rouskuu, lumi suhisee, märkä asfaltti kohisee), ilmavirta kovassa vauhdissa, sade Harjulla, hypyn alastulon tömähdys, moottori ulvahtaa ilmassa, ja yleisö hurraa ohi ajaessa ja maalissa. Korjattu: uusien EK:iden renkaat kuulostivat aina asfaltilta',
