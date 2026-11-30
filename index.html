@@ -2572,7 +2572,8 @@ optVib.addEventListener('change',()=>{try{localStorage.setItem('poytaralli-vib',
 let AC=null,snd=null;
 function audioInit(){
   if(AC){if(AC.state==='suspended')AC.resume().catch(()=>{});return;}
-  try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){AC=null;return;}
+  // latencyHint 'balanced': hieman suurempi äänipuskuri, jottei ääni katkea, kun puhelin kuumenee ja hidastuu pitkässä pelisessiossa
+  try{const A=window.AudioContext||window.webkitAudioContext;try{AC=new A({latencyHint:'balanced'});}catch(e){AC=new A();}}catch(e){AC=null;return;}
   // Pääväylä kompressorin kautta: äänet saa kovemmiksi ilman säröytymistä
   const comp=AC.createDynamicsCompressor();comp.threshold.value=-16;comp.knee.value=12;comp.ratio.value=4;comp.attack.value=0.004;comp.release.value=0.2;comp.connect(AC.destination);
   const master=AC.createGain();master.gain.value=0.9;master.connect(comp);
@@ -3044,10 +3045,11 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='0.9.67';
+const APP_VERSION='0.9.68';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'30.11.2026',v:'0.9.67',items:[
+  {d:'30.11.2026',v:'0.9.68',items:[
+    'Äänet: suurempi äänipuskuri ja harvempi säätö, jotta ääni ei ala pätkiä pidemmän pelaamisen jälkeen',
     'Korjattu: äänet pätkivät ajon aikana. Kohinaäänet käyttävät nyt yhtä yhteistä lähdettä, ja yleisön hurrauksia on harvemmin, joten äänet kuormittavat puhelinta vähemmän',
     'Toplistoilla näkyvät vain pelaajat, joilla on nimimerkki. Jos nimimerkkiä ei ole, peli pyytää sitä maaliin tulon jälkeen',
     'Korjattu: Harjun sateen ääni ei enää soi valikossa musiikin päällä',
@@ -3825,6 +3827,7 @@ function camShake(){
   camera.position.x+=(Math.random()-.5)*a;camera.position.y+=(Math.random()-.5)*a;camera.position.z+=(Math.random()-.5)*a;
 }
 fxReady=true;
+let audT=0;
 function frame(now){
   requestAnimationFrame(frame);
   const rawDt=(now-last)/1000,dt=Math.min(0.1,rawDt);last=now;measureFps(rawDt);
@@ -3838,7 +3841,8 @@ function frame(now){
   $('best').textContent=best?fmt(best.total):'–';
   updateBody(dt);updateVisuals();updateMusic();
   updateSmoke(dt);
-  updateAudio(dt);
+  // Äänten säätö 30 kertaa sekunnissa riittää ja keventää kuormaa
+  audT+=dt;if(audT>=1/31){updateAudio(audT);audT=0;}
   updateSnow(dt,camF.x,camF.z);updateRain(dt,camF.x,camF.y,camF.z);
   updateCrowds(dt);updateFx(dt);waterU.uTime.value+=dt;
   chaseCam(dt,state==='count'||state==='menu');
