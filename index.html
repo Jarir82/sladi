@@ -286,6 +286,8 @@ details.fr>summary::after{content:'›';flex:none;font-size:20px;color:#5a606b;t
 .stg b{font-size:11px;font-weight:800;letter-spacing:.04em;color:#0f1115;background:#6f7682;border-radius:6px;padding:2px 6px}
 .stg span{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
 .stg[aria-pressed=true]{background:#262a33;border-color:#ffd23f;color:#fff}.stg[aria-pressed=true] b{background:#ffd23f}
+.lblr{display:flex;align-items:center;gap:10px}.clr{border:0;background:none;color:#8d94a1;font:inherit;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 0;cursor:pointer}.clr:active{color:#ffd23f}
+.lead{display:block;font-size:11px;font-weight:700;color:#8d94a1;text-align:right;margin-bottom:-2px}.fr .r .lead.win{color:#3ddc6a}.fr .r .lead.lose{color:#ff6b5b}
 .dots{display:flex;gap:5px}.dots i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.18);transition:width .2s,background .2s}.dots i.on{width:16px;background:#ffd23f}
 .tracks{position:relative;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px 0;padding:4px 0 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch;grid-template-columns:none}
 .tracks::-webkit-scrollbar{display:none}
@@ -526,7 +528,7 @@ button.li{cursor:pointer}button.li:focus-visible{outline:3px solid #ffd23f;outli
         <div id="duWait" class="group"></div>
         <div class="lbl"><span>Ratkenneet</span><span class="cnt" id="cDone"></span></div>
         <div id="duDone" class="group"></div>
-        <div class="lbl" id="lOld"><span>Vanhentuneet ja perutut</span><span class="cnt" id="cOld"></span></div>
+        <div class="lbl" id="lOld"><span>Vanhentuneet ja perutut</span><span class="lblr"><button type="button" class="clr" id="clrOld">Tyhjennä</button><span class="cnt" id="cOld"></span></span></div>
         <div id="duOld" class="group"></div>
         <p class="note">Kun pilvitallennus on päällä molemmilla, kaverin tulos päivittyy tänne itsestään. Muuten tulos lähetetään takaisin linkillä.</p>
       </section>
@@ -2997,6 +2999,13 @@ function duelRow(d){
   const who=d.role==='host'&&d.status!=='done'?(d.rematchOf&&d.opp?'Uusinta: '+esc(d.opp):'Oma kisa'):(d.rematchOf?opp+' (uusinta)':opp);
   return `<button class="li${d.status==='open'?' hot':''}" data-id="${d.id}" data-role="${d.role}">${avHtml(d.role==='host'&&!d.opp?myName():d.opp)}<span class="l"><b>${who}</b><small>${sub}</small></span><span class="r">${r}</span></button>`;
 }
+// Vanhentuneiden ja peruttujen kisojen tyhjennys. Tunnisteet muistetaan, ettei pilvestä palautus tuo niitä takaisin.
+const DHIDE='sladi-duels-hidden';
+$('clrOld').addEventListener('click',()=>{
+  const all=loadDuels(),gone=all.filter(d=>d.status==='expired'||d.status==='cancelled');if(!gone.length)return;
+  const hid=new Set(loadJSON(DHIDE,[]));for(const d of gone)hid.add(d.id+'|'+d.role);saveJSON(DHIDE,[...hid].slice(-300));
+  saveJSON(DKEY,all.filter(d=>!(d.status==='expired'||d.status==='cancelled')));renderChallenges();
+});
 function renderChallenges(){
   expireDuels();
   const all=loadDuels(),turn=all.filter(d=>d.status==='open'),wait=all.filter(d=>d.status==='sent'),done=all.filter(d=>d.status==='done'),old=all.filter(d=>d.status==='expired'||d.status==='cancelled');
@@ -3028,16 +3037,17 @@ function renderFriends(){
     // Putki: viimeisimmät peräkkäiset samat tulokset
     let st='';if(f.list.length){const o0=duelOutcome(f.list[0]);let k=0;while(k<f.list.length&&duelOutcome(f.list[k])===o0)k++;if(k>=2&&o0!=='tie')st=`<span class="streak ${o0}">${k} ${o0==='win'?'voittoa':'tappiota'} putkeen</span>`;}
     const hist=f.list.slice(0,5).map(d=>{const o=duelOutcome(d);return `<li><span>${tdot(d.track)}${esc(trackLabel(d.track))} · ${esc(carName(d.car))}</span><span class="ht">${d.mine?fmt(d.mine.t):'–'} <small>vs ${d.their?fmt(d.their.t):'–'}</small></span><span class="pill ${o}">${o==='win'?'V':o==='lose'?'H':'T'}</span></li>`;}).join('');
-    return `<details class="fr"><summary class="li">${avHtml(f.name)}<span class="l"><b>${esc(f.name)}</b><small>${n} kisaa${f.open?' · '+f.open+' kesken':''} · viimeksi ${dateFi(f.last)}</small><span class="wl"><b style="width:${pw}%"></b><i style="width:${pl}%"></i></span></span><span class="r"><span class="score ${f.w>f.l?'win':f.w<f.l?'lose':''}">${f.w}–${f.l}</span>${st}</span></summary>${hist?`<ul class="hist">${hist}</ul>`:'<p class="hist0">Ei vielä ratkenneita kisoja.</p>'}</details>`;
+    return `<details class="fr"><summary class="li">${avHtml(f.name)}<span class="l"><b>${esc(f.name)}</b><small>${n} ${n===1?'kisa':'kisaa'}${f.open?' · '+f.open+' kesken':''} · viimeksi ${dateFi(f.last)}</small><span class="wl"><b style="width:${pw}%"></b><i style="width:${pl}%"></i></span></span><span class="r"><small class="lead ${f.w>f.l?'win':f.w<f.l?'lose':''}">${f.w>f.l?'johdat':f.w<f.l?'häviöt':n?'tasan':''}</small><span class="score ${f.w>f.l?'win':f.w<f.l?'lose':''}">${f.w}–${f.l}</span>${st}</span></summary>${hist?`<ul class="hist">${hist}</ul>`:'<p class="hist0">Ei vielä ratkenneita kisoja.</p>'}</details>`;
   }).join('')
     :`<div class="empty"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="18" cy="17" r="7"/><path d="M5 40c1.6-7 6.6-11 13-11s11.4 4 13 11"/><circle cx="34" cy="19" r="5"/><path d="M33 29c5.6-.4 9.6 2.8 10.8 8.8"/></svg>Ei vielä kavereita. Haasta kaveri kaksintaisteluun, niin keskinäinen tilasto alkaa kertyä.</div>`;
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='0.9.61';
+const APP_VERSION='0.9.64';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'30.11.2026',v:'0.9.61',items:[
+  {d:'30.11.2026',v:'0.9.64',items:[
+    'Vanhentuneet ja perutut kisat voi tyhjentää Haasteista. Kaverilistassa lukee nyt oikein "1 kisa", ja tuloksen yllä lukee johdat, häviöt tai tasan',
     'Erikoiskokeiden painikkeet vaihtuvat heti maan mukana, kun karusellia vieritetään',
     'Äänet: renkaiden vierintä pinnan mukaan (sora rouskuu, lumi suhisee, märkä asfaltti kohisee), ilmavirta kovassa vauhdissa, sade Harjulla, hypyn alastulon tömähdys, moottori ulvahtaa ilmassa, ja yleisö hurraa ohi ajaessa ja maalissa. Korjattu: uusien EK:iden renkaat kuulostivat aina asfaltilta',
     'Kuljettajatasojen rajat lasketaan osuutena kaikista mitalipisteistä, joten ne pysyvät tasapainossa, kun erikoiskokeita lisätään',
@@ -3494,11 +3504,12 @@ async function cloudRestoreDuels(){
   if(!cloud.sb||!cloud.user)return;
   const{data,error}=await cloud.sb.from('duels').select('id,challenger,challenger_nick,opponent,opponent_nick,track,track_ver,car,phys,rematch_of,challenger_ms,challenger_inputs,opponent_ms,state,created_at,answered_at,expires_at').order('created_at',{ascending:false}).limit(60);
   if(error)throw error;
-  const me=cloud.user.id,all=loadJSON(DKEY,[]);let ch=0;
+  const me=cloud.user.id,all=loadJSON(DKEY,[]),hidden=new Set(loadJSON(DHIDE,[]));let ch=0;
   const ST={done:'done',expired:'expired',cancelled:'cancelled'};
   for(const r of data||[]){
     if(!THEMES[r.track]||!CARS[r.car])continue;
     const host=r.challenger===me,role=host?'host':'guest';
+    if(hidden.has(r.id+'|'+role))continue;
     const ex=all.find(x=>x.id===r.id&&x.role===role);
     const st=ST[r.state]||(host?'sent':null);
     if(!st)continue;   // vastaamatonta kutsua ei palauteta: kaveri avaa sen linkistä
