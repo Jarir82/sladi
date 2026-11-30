@@ -2584,33 +2584,32 @@ function audioInit(){
   // Sytytyspulssit: amplitudimodulaatio tekee äänestä "puputtavan" (Jokkiksella eniten)
   const am=AC.createGain();am.gain.value=0.75;const lfo=AC.createOscillator();lfo.type='square';const lfoG=AC.createGain();lfoG.gain.value=0.2;lfo.connect(lfoG);lfoG.connect(am.gain);
   g1.connect(am);g2.connect(am);g3.connect(am);
-  const ws=AC.createWaveShaper();ws.oversample='2x';
+  const ws=AC.createWaveShaper();ws.oversample=gfxLevel==='high'?'2x':'none';   // ylinäytteistys vain tehokkaille puhelimille
   const ef=AC.createBiquadFilter();ef.type='lowpass';ef.frequency.value=700;ef.Q.value=1.4;
   const body=AC.createBiquadFilter();body.type='peaking';body.frequency.value=110;body.Q.value=0.9;body.gain.value=7;
   const eg=AC.createGain();eg.gain.value=0;
   am.connect(ws);ws.connect(ef);ef.connect(body);body.connect(eg);eg.connect(master);
   // Pakoputken kohina kaasulla
-  const xs=AC.createBufferSource();xs.buffer=buf;xs.loop=true;
+  // Yksi yhteinen kohinalähde kaikille kohinaäänille (pakoputki, renkaat, vierintä, tuuli, sade): kevyempi puhelimelle
+  const nsrc=AC.createBufferSource();nsrc.buffer=buf;nsrc.loop=true;
   const xf=AC.createBiquadFilter();xf.type='bandpass';xf.frequency.value=500;xf.Q.value=0.8;
-  const xg=AC.createGain();xg.gain.value=0;xs.connect(xf);xf.connect(xg);xg.connect(master);
+  const xg=AC.createGain();xg.gain.value=0;nsrc.connect(xf);xf.connect(xg);xg.connect(master);
   // Turbo (A-ryhmä): korkea vihellys kierrosten ja kaasun mukaan
   const tb=AC.createOscillator();tb.type='sine';const tg=AC.createGain();tg.gain.value=0;tb.connect(tg);tg.connect(master);
-  for(const o of[o1,o2,o3,lfo,tb])o.start();xs.start();
+  for(const o of[o1,o2,o3,lfo,tb])o.start();nsrc.start();
   // --- Renkaiden vinkuna ja reunakiven jyrinä ---
-  const ns=AC.createBufferSource();ns.buffer=buf;ns.loop=true;
   const sf=AC.createBiquadFilter();sf.type='bandpass';sf.frequency.value=2300;sf.Q.value=8;
-  const sg=AC.createGain();sg.gain.value=0;ns.connect(sf);sf.connect(sg);sg.connect(master);ns.start();
+  const sg=AC.createGain();sg.gain.value=0;nsrc.connect(sf);sf.connect(sg);sg.connect(master);
   const ro=AC.createOscillator();ro.type='square';ro.frequency.value=32;
   const rf=AC.createBiquadFilter();rf.type='lowpass';rf.frequency.value=180;
   const rg=AC.createGain();rg.gain.value=0;ro.connect(rf);rf.connect(rg);rg.connect(master);ro.start();
   // --- Renkaiden vierintä (pinnan mukaan), ilmavirta suurella nopeudella ja sade ---
-  const noiseSrc=(rate)=>{const n=AC.createBufferSource();n.buffer=buf;n.loop=true;n.playbackRate.value=rate;n.start(0,Math.random()*1.8);return n;};
   const rollF=AC.createBiquadFilter();rollF.type='bandpass';rollF.frequency.value=600;rollF.Q.value=0.6;
-  const rollG=AC.createGain();rollG.gain.value=0;noiseSrc(0.83).connect(rollF);rollF.connect(rollG);rollG.connect(master);
+  const rollG=AC.createGain();rollG.gain.value=0;nsrc.connect(rollF);rollF.connect(rollG);rollG.connect(master);
   const windF=AC.createBiquadFilter();windF.type='lowpass';windF.frequency.value=420;windF.Q.value=0.4;
-  const windG=AC.createGain();windG.gain.value=0;noiseSrc(0.61).connect(windF);windF.connect(windG);windG.connect(master);
+  const windG=AC.createGain();windG.gain.value=0;nsrc.connect(windF);windF.connect(windG);windG.connect(master);
   const rainH=AC.createBiquadFilter();rainH.type='highpass';rainH.frequency.value=1800;const rainL=AC.createBiquadFilter();rainL.type='lowpass';rainL.frequency.value=7000;
-  const rainG=AC.createGain();rainG.gain.value=0;noiseSrc(1.13).connect(rainH);rainH.connect(rainL);rainL.connect(rainG);rainG.connect(master);
+  const rainG=AC.createGain();rainG.gain.value=0;nsrc.connect(rainH);rainH.connect(rainL);rainL.connect(rainG);rainG.connect(master);
   snd={master,o1,o2,o3,lfo,lfoG,ws,ef,body,eg,xf,xg,tb,tg,sf,sg,rg,buf,car:null,gear:1,lastGas:false,popT:0,rollF,rollG,windF,windG,rainG,wasAir:false,cheerT:0};
   musicInit();
 }
@@ -2667,7 +2666,7 @@ function surfAt(sv){const th=THEMES[trackId];const asph=th.city?sv<SW:!(th.grave
 // Yleisön hurraus: kohinaa kahdella kaistalla ja pehmeä nousu ja lasku
 function cheer(vol,dur){
   if(!snd||!optSound.checked)return;const t=AC.currentTime;
-  for(const[fq,q,vv]of[[900,0.7,1],[2300,1.2,0.55]]){
+  for(const[fq,q,vv]of[[1200,0.6,1]]){
     const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();
     s.buffer=snd.buf;s.playbackRate.value=0.9+Math.random()*0.25;f.type='bandpass';f.frequency.value=fq;f.Q.value=q;
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol*vv,t+dur*0.25);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
@@ -2740,7 +2739,7 @@ function updateAudio(dt){
   // Vierintä: voimakkuus nopeuden mukaan, sorassa satunnainen rouske
   const vr=racing||state==='done'?Math.min(1,car.v/8):0;
   snd.rollF.frequency.setTargetAtTime(sq.rf,t,0.1);snd.rollF.Q.value=sq.rq;
-  snd.rollG.gain.setTargetAtTime(on&&car.crashT===0?sq.rg*vr*(1-sq.cr*0.5+sq.cr*Math.random()):0,t,0.012);
+  snd.rollT=(snd.rollT||0)-dt;if(snd.rollT<=0){snd.rollT=0.06;snd.rollG.gain.setTargetAtTime(on&&car.crashT===0?sq.rg*vr*(1-sq.cr*0.5+sq.cr*Math.random()):0,t,0.03);}
   // Ilmavirta kovassa vauhdissa
   const vv=car.v/car.P.vmax;snd.windG.gain.setTargetAtTime(on?0.07*vv*vv:0,t,0.2);snd.windF.frequency.setTargetAtTime(300+500*vv,t,0.2);
   // Sade: soi vain ajon aikana (valikossa soi musiikki)
@@ -2751,7 +2750,7 @@ function updateAudio(dt){
   // Yleisö hurraa, kun auto ajaa ohi (kukin porukka kerran ajon aikana)
   if(state==='count')for(const c of crowds)c.cheered=false;
   snd.cheerT-=dt;
-  if(on&&racing&&snd.cheerT<=0)for(const c of crowds){if(!c.cheered&&Math.abs(car.s-c.s)<5){c.cheered=true;snd.cheerT=0.7;cheer(0.1+0.08*Math.min(1,car.v/10),1.3);break;}}
+  if(on&&racing&&snd.cheerT<=0)for(const c of crowds){if(!c.cheered&&Math.abs(car.s-c.s)<5){c.cheered=true;snd.cheerT=1.6;cheer(0.1+0.08*Math.min(1,car.v/10),1.3);break;}}
   snd.sf.frequency.setTargetAtTime(sq.f*(0.9+0.25*k),t,0.05);snd.sf.Q.value=sq.q;
   snd.sg.gain.setTargetAtTime(on?k*sq.g:0,t,0.05);
   snd.rg.gain.setTargetAtTime(on&&onCurb?0.09:0,t,0.03);
@@ -3045,10 +3044,11 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='0.9.66';
+const APP_VERSION='0.9.67';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'30.11.2026',v:'0.9.66',items:[
+  {d:'30.11.2026',v:'0.9.67',items:[
+    'Korjattu: äänet pätkivät ajon aikana. Kohinaäänet käyttävät nyt yhtä yhteistä lähdettä, ja yleisön hurrauksia on harvemmin, joten äänet kuormittavat puhelinta vähemmän',
     'Toplistoilla näkyvät vain pelaajat, joilla on nimimerkki. Jos nimimerkkiä ei ole, peli pyytää sitä maaliin tulon jälkeen',
     'Korjattu: Harjun sateen ääni ei enää soi valikossa musiikin päällä',
     'Vanhentuneet ja perutut kisat voi tyhjentää Haasteista. Kaverilistassa lukee nyt oikein "1 kisa", ja tuloksen yllä lukee johdat, häviöt tai tasan',
