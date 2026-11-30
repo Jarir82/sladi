@@ -535,7 +535,7 @@ button.li{cursor:pointer}button.li:focus-visible{outline:3px solid #ffd23f;outli
         <div class="fsum" id="friendSum"></div>
         <div class="lbl"><span>Keskinäiset tilastot</span></div>
         <div id="friendList" class="group"></div>
-        <p class="note">Kaverilista, kaveripyynnöt ja kaverisijoitus tulevat kirjautumisen myötä.</p>
+        <p class="note">Kaverit tulevat listalle kaksintaisteluista. Kun Google-tili on liitetty, lista ja kisahistoria säilyvät myös uudella puhelimella.</p>
       </section>
       <section data-tab="profiili" role="tabpanel" aria-label="Profiili" hidden>
         <header class="phead"><h2 class="th">Profiili</h2></header>
@@ -2474,10 +2474,10 @@ function bestFor(id){return bestTime(id,carId);}
 const stageMem=(()=>{try{return JSON.parse(localStorage.getItem('sladi-stage'))||{};}catch(e){return{};}})();
 const curCountry=()=>THEMES[trackId].country||trackId;
 const stageSel=c=>c===curCountry()?trackId:(THEMES[stageMem[c]]&&THEMES[stageMem[c]].country===c?stageMem[c]:c);
-function renderStages(){
-  const c=curCountry(),list=stagesOf(c);
+function renderStages(c=curCountry()){
+  const list=stagesOf(c),sel=stageSel(c);if($('stages').dataset.c===c+'|'+sel+'|'+carId&&c!==curCountry())return;$('stages').dataset.c=c+'|'+sel+'|'+carId;
   $('stages').innerHTML=list.map(id=>{const t=THEMES[id],b=bestTime(id,carId),m=medalFor(b,id,carId);
-    return`<button type="button" class="stg" data-t="${id}" aria-pressed="${id===trackId}"><b>${t.ek}</b><span>${esc(t.ekName)}</span>${m?md(m):''}</button>`;}).join('');
+    return`<button type="button" class="stg" data-t="${id}" aria-pressed="${id===sel}"><b>${t.ek}</b><span>${esc(t.ekName)}</span>${m?md(m):''}</button>`;}).join('');
 }
 $('stages').addEventListener('click',e=>{const b=e.target.closest('.stg');if(!b||(state!=='menu'&&state!=='done'))return;const id=b.dataset.t;if(id===trackId)return;if(duel)exitDuel();selectTrack(id);});
 function renderTracks(){
@@ -2501,16 +2501,17 @@ function centerTrack(smooth){
 }
 // Karusellit: lähin kortti korostuu heti vierittäessä, ja valinta tehdään heti kun vieritys pysähtyy
 function nearestCard(el){const mid=el.scrollLeft+el.clientWidth/2;let bc=null,bd=1e9;for(const c of el.children){const d=Math.abs(c.offsetLeft+c.offsetWidth/2-mid);if(d<bd){bd=d;bc=c;}}return bc;}
-function carousel(el,dotsEl,attr,cur,commit){
+function carousel(el,dotsEl,attr,cur,commit,onNear){
   let raf=0,t=0,lastNear=null,pend=null;
-  const live=()=>{raf=0;if(el.classList.contains('locked')||(state!=='menu'&&state!=='done'))return;const n=nearestCard(el);if(!n||n===lastNear)return;lastNear=n;
+  const live=()=>{raf=0;if(el.classList.contains('locked')||(state!=='menu'&&state!=='done'))return;const n=nearestCard(el);if(!n||n===lastNear)return;lastNear=n;if(onNear)onNear(n.dataset[attr]);
     [...el.children].forEach((c,i)=>{const on=c===n;if((c.getAttribute('aria-pressed')==='true')!==on)c.setAttribute('aria-pressed',on);if(dotsEl.children[i])dotsEl.children[i].className=on?'on':'';});};
   const done=()=>{clearTimeout(t);lastNear=null;if(el.classList.contains('locked')||(state!=='menu'&&state!=='done'))return;const n=nearestCard(el);
     const id=n&&n.dataset[attr];if(id&&id!==cur()&&id!==pend){pend=id;requestAnimationFrame(()=>setTimeout(()=>{pend=null;if(id===cur())return;if(duel)exitDuel();commit(id);},0));}};
   el.addEventListener('scroll',()=>{if(!raf)raf=requestAnimationFrame(live);clearTimeout(t);t=setTimeout(done,'onscrollend' in window?400:90);},{passive:true});
   el.addEventListener('scrollend',done);
 }
-carousel($('tracks'),$('tdots'),'t',()=>curCountry(),id=>selectTrack(stageSel(id)));
+// EK-painikkeet vaihtuvat heti, kun maa on keskellä; itse rata rakennetaan vasta vierityksen pysähdyttyä
+carousel($('tracks'),$('tdots'),'t',()=>curCountry(),id=>selectTrack(stageSel(id)),c=>renderStages(c));
 function selectTrack(id){
   buildWorld(id);try{localStorage.setItem('poytaralli-track',trackId);stageMem[curCountry()]=trackId;localStorage.setItem('sladi-stage',JSON.stringify(stageMem));}catch(err){}
   best=loadBest();state='menu';resetCar();clearSkids();clearSmoke();$('result').innerHTML='';$('start').textContent='Aja';$('laps').textContent='';
@@ -2598,7 +2599,15 @@ function audioInit(){
   const ro=AC.createOscillator();ro.type='square';ro.frequency.value=32;
   const rf=AC.createBiquadFilter();rf.type='lowpass';rf.frequency.value=180;
   const rg=AC.createGain();rg.gain.value=0;ro.connect(rf);rf.connect(rg);rg.connect(master);ro.start();
-  snd={master,o1,o2,o3,lfo,lfoG,ws,ef,body,eg,xf,xg,tb,tg,sf,sg,rg,buf,car:null,gear:1,lastGas:false,popT:0};
+  // --- Renkaiden vierintä (pinnan mukaan), ilmavirta suurella nopeudella ja sade ---
+  const noiseSrc=(rate)=>{const n=AC.createBufferSource();n.buffer=buf;n.loop=true;n.playbackRate.value=rate;n.start(0,Math.random()*1.8);return n;};
+  const rollF=AC.createBiquadFilter();rollF.type='bandpass';rollF.frequency.value=600;rollF.Q.value=0.6;
+  const rollG=AC.createGain();rollG.gain.value=0;noiseSrc(0.83).connect(rollF);rollF.connect(rollG);rollG.connect(master);
+  const windF=AC.createBiquadFilter();windF.type='lowpass';windF.frequency.value=420;windF.Q.value=0.4;
+  const windG=AC.createGain();windG.gain.value=0;noiseSrc(0.61).connect(windF);windF.connect(windG);windG.connect(master);
+  const rainH=AC.createBiquadFilter();rainH.type='highpass';rainH.frequency.value=1800;const rainL=AC.createBiquadFilter();rainL.type='lowpass';rainL.frequency.value=7000;
+  const rainG=AC.createGain();rainG.gain.value=0;noiseSrc(1.13).connect(rainH);rainH.connect(rainL);rainL.connect(rainG);rainG.connect(master);
+  snd={master,o1,o2,o3,lfo,lfoG,ws,ef,body,eg,xf,xg,tb,tg,sf,sg,rg,buf,car:null,gear:1,lastGas:false,popT:0,rollF,rollG,windF,windG,rainG,wasAir:false,cheerT:0};
   musicInit();
 }
 // Säröttimen käyrä: suurempi k = karheampi ääni
@@ -2646,7 +2655,21 @@ $('vibTest').addEventListener('click',()=>{
 for(const ev of['pointerdown','keydown'])addEventListener(ev,audioInit,true);
 document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidden)AC.suspend().catch(()=>{});else AC.resume().catch(()=>{});});
 // Renkaan ääni pinnan mukaan: asfaltti vinkuu, sora rouskuu, lumi suhisee
-const SQUEAL={kaupunki:{f:2400,q:10,g:0.10},suomi:{f:650,q:1.2,g:0.20},ruotsi:{f:1300,q:0.9,g:0.12}};
+// sq* = luisuvan renkaan ääni, r* = vierintä (sora rouskuu epätasaisesti, lumi suhisee, asfaltti hurisee, märkä asfaltti kohisee)
+const SURF={asphalt:{f:2400,q:10,g:0.10,rf:170,rq:0.7,rg:0.05,cr:0},wet:{f:1900,q:3,g:0.07,rf:1500,rq:0.5,rg:0.07,cr:0.15},
+  gravel:{f:650,q:1.2,g:0.20,rf:850,rq:0.7,rg:0.09,cr:0.75},snow:{f:1300,q:0.9,g:0.12,rf:2300,rq:0.5,rg:0.06,cr:0.3}};
+// Pinta auton kohdalla: Harjulla kaupunkiosuus on asfalttia, muuten radan oma pinta
+function surfAt(sv){const th=THEMES[trackId];const asph=th.city?sv<SW:!(th.gravel||th.snow);if(asph)return th.rain?'wet':'asphalt';return th.snow?'snow':'gravel';}
+// Yleisön hurraus: kohinaa kahdella kaistalla ja pehmeä nousu ja lasku
+function cheer(vol,dur){
+  if(!snd||!optSound.checked)return;const t=AC.currentTime;
+  for(const[fq,q,vv]of[[900,0.7,1],[2300,1.2,0.55]]){
+    const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();
+    s.buffer=snd.buf;s.playbackRate.value=0.9+Math.random()*0.25;f.type='bandpass';f.frequency.value=fq;f.Q.value=q;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol*vv,t+dur*0.25);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    s.connect(f);f.connect(g);g.connect(snd.master);s.start(t,Math.random()*1.2);s.stop(t+dur+0.05);
+  }
+}
 // Kuinka lähellä reunaa takarenkaat ovat (sama laskenta kuin ulosajossa, vain lukeva)
 function rearEdge(){const p=sample(car.s),ch=Math.cos(car.h),sh=Math.sin(car.h),nx=-p.tz,nz=p.tx,lz=-0.34*CS;let m=0;for(const side of[-1,1]){const lx=side*0.3*CS,ox=lx*ch+lz*sh,oz=-lx*sh+lz*ch;m=Math.max(m,Math.abs(car.lat+ox*nx+oz*nz));}return m;}
 let curbT=0;
@@ -2685,7 +2708,7 @@ function updateAudio(dt){
   let rpm,gear=snd.gear;
   if(state==='count')rpm=0.12+car.rpm*0.88;
   else if(car.crashT>0)rpm=0.12;
-  else{const e=engineRpm(car.v/car.P.vmax,E.gears);rpm=car.v<0.3?0.12:e.rpm;gear=e.gear;}
+  else{const e=engineRpm(car.v/car.P.vmax,E.gears);rpm=car.v<0.3?0.12:e.rpm;gear=e.gear;if(car.air&&gas)rpm=Math.min(1,rpm+0.2);}   // ilmassa renkaat pyörähtävät vapaasti
   // Vaihteen vaihto: lyhyt katko ja paukahdus
   if(state==='race'&&gear>snd.gear&&on){snd.eg.gain.setTargetAtTime(0.04,t,0.012);burst(t+0.02,0.07,900,'lowpass',0.35);}
   snd.gear=gear;
@@ -2709,7 +2732,22 @@ function updateAudio(dt){
   if(car.crashT>45)k=1;
   else if(racing&&car.steps<car.lend&&car.lmult<1&&(keyIn.gas||touchIn.gas))k=0.8;
   else if(racing){k=Math.min(1,Math.max(0,(Math.abs(car.yaw)-0.3)/0.45))*Math.min(1,car.v/5);if((keyIn.brake||touchIn.brake)&&car.v>5)k=Math.max(k,0.5);}
-  const sq=SQUEAL[trackId]||SQUEAL.kaupunki;
+  const sq=SURF[surfAt(car.s)];
+  // Vierintä: voimakkuus nopeuden mukaan, sorassa satunnainen rouske
+  const vr=racing||state==='done'?Math.min(1,car.v/8):0;
+  snd.rollF.frequency.setTargetAtTime(sq.rf,t,0.1);snd.rollF.Q.value=sq.rq;
+  snd.rollG.gain.setTargetAtTime(on&&car.crashT===0?sq.rg*vr*(1-sq.cr*0.5+sq.cr*Math.random()):0,t,0.012);
+  // Ilmavirta kovassa vauhdissa
+  const vv=car.v/car.P.vmax;snd.windG.gain.setTargetAtTime(on?0.07*vv*vv:0,t,0.2);snd.windF.frequency.setTargetAtTime(300+500*vv,t,0.2);
+  // Sade: soi koko ajon ajan, valikossa hiljaisempana
+  snd.rainG.gain.setTargetAtTime(optSound.checked&&THEMES[trackId].rain&&!document.hidden?(menuOpen?0.025:0.06):0,t,0.4);
+  // Hypyn alastulo: tömähdys ja tärähdys
+  if(racing&&snd.wasAir&&!car.air&&car.v>4){burst(t,0.22,180,'lowpass',0.45);buzz(25);}
+  snd.wasAir=racing&&car.air;
+  // Yleisö hurraa, kun auto ajaa ohi (kukin porukka kerran ajon aikana)
+  if(state==='count')for(const c of crowds)c.cheered=false;
+  snd.cheerT-=dt;
+  if(on&&racing&&snd.cheerT<=0)for(const c of crowds){if(!c.cheered&&Math.abs(car.s-c.s)<5){c.cheered=true;snd.cheerT=0.7;cheer(0.1+0.08*Math.min(1,car.v/10),1.3);break;}}
   snd.sf.frequency.setTargetAtTime(sq.f*(0.9+0.25*k),t,0.05);snd.sf.Q.value=sq.q;
   snd.sg.gain.setTargetAtTime(on?k*sq.g:0,t,0.05);
   snd.rg.gain.setTargetAtTime(on&&onCurb?0.09:0,t,0.03);
@@ -2996,10 +3034,14 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='0.9.57';
+const APP_VERSION='0.9.61';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'30.11.2026',v:'0.9.57',items:[
+  {d:'30.11.2026',v:'0.9.61',items:[
+    'Erikoiskokeiden painikkeet vaihtuvat heti maan mukana, kun karusellia vieritetään',
+    'Äänet: renkaiden vierintä pinnan mukaan (sora rouskuu, lumi suhisee, märkä asfaltti kohisee), ilmavirta kovassa vauhdissa, sade Harjulla, hypyn alastulon tömähdys, moottori ulvahtaa ilmassa, ja yleisö hurraa ohi ajaessa ja maalissa. Korjattu: uusien EK:iden renkaat kuulostivat aina asfaltilta',
+    'Kuljettajatasojen rajat lasketaan osuutena kaikista mitalipisteistä, joten ne pysyvät tasapainossa, kun erikoiskokeita lisätään',
+    'Kaksintaisteluhistoria ja kaverilista palautuvat pilvestä: uudella puhelimella tai sovelluksessa Google-kirjautumisen jälkeen näet taas kisasi, voitot ja kaverit',
     'Kaksintaisteluissa näkyy nyt maa ja erikoiskoe (esim. Suomi · EK1 Ouninpohja). Aloittamaton kisa poistuu, kun painat Poistu kisasta',
     'Korjattu: maalissa ENNÄTYS!-teksti mahtuu nyt kokonaan kapealle puhelinnäytölle',
     'Harjulla sataa: vesisade, harmaa taivas ja märkä, kiiltävä tie. Märällä asfaltilla ja soralla pito on heikompi, joten Harjun mitalirajat ja toplista alkavat alusta',
@@ -3114,7 +3156,9 @@ function renderProfile(){
   const km=stats.dist/1000;
   // Kuljettajataso mitaleista: kulta 3, hopea 2, pronssi 1 pistettä
   let pts=0;for(const tid in THEMES){if(THEMES[tid].daily)continue;for(const cid in CARS){const m=medalFor(bestTime(tid,cid),tid,cid);pts+=m==='gold'?3:m==='silver'?2:m==='bronze'?1:0;}}
-  const LV=[[0,'Aloittelija'],[4,'Harrastaja'],[10,'Kilpakuski'],[18,'Tehdaskuski'],[28,'Mestari'],[40,'Legenda'],[52,'Maailmanmestari']];
+  // Tasorajat osuutena kaikista mahdollisista mitalipisteistä (EK:t × autot × 3), joten ne skaalautuvat uusien EK:iden mukana.
+  // 54 pisteellä rajat ovat 4, 10, 18, 28, 40 ja 52.
+  const LV=[[0,'Aloittelija'],[0.075,'Harrastaja'],[0.185,'Kilpakuski'],[0.333,'Tehdaskuski'],[0.52,'Mestari'],[0.74,'Legenda'],[0.963,'Maailmanmestari']].map(([f,n])=>[Math.round(f*total),n]);
   let li=0;while(li<LV.length-1&&pts>=LV[li+1][0])li++;
   const nx=LV[li+1],pr=nx?(pts-LV[li][0])/(nx[0]-LV[li][0]):1;
   $('level').innerHTML=`<div class="lvtop"><span class="lvb">Taso ${li+1}</span><b>${LV[li][1]}</b><small>${nx?`${nx[0]-pts} mitalipistettä tasoon ${nx[1]}`:'Korkein taso saavutettu'}</small></div><i class="lvbar"><b style="width:${Math.round(pr*100)}%"></b></i><p class="lvn">Pronssi 1, hopea 2 ja kulta 3 pistettä jokaiselta radalta ja autolta.</p>`;
@@ -3279,7 +3323,7 @@ async function cloudInit(){
     if(!session){const{data,error}=await cloud.sb.auth.signInAnonymously();if(error)throw error;session=data.session;}
     cloud.user=session.user;cloud.status='on';cloud.err='';
     await cloudAfterLogin();renderCloud();
-    cloudPushNick();await cloudSyncBests();await cloudFlush();cloudPollDuels();cloudFriendNicks();lbLoad();progSync().catch(()=>{});
+    cloudPushNick();await cloudSyncBests();await cloudFlush();cloudPollDuels();cloudFriendNicks();lbLoad();progSync().catch(()=>{});cloudRestoreDuels().catch(()=>{});
   }catch(e){cloud.status=cloud.user?'offline':'error';cloud.err=String(e&&e.message||e);}
   renderCloud();
 }
@@ -3441,6 +3485,45 @@ async function cloudDuelAnswer(d){
   }catch(e){return'offline';}
 }
 let polling=false;
+
+// ---------- Kisahistorian palautus pilvestä ----------
+// Kaverilista ja voitot lasketaan puhelimeen tallennetuista kisoista. Uudella laitteella (tai sovelluksessa) ne rakennetaan
+// uudelleen pilven kisoista: haastajana ja haastettuna ajetut. Puhelimessa jo olevia kisoja ei korvata, vain puuttuvat lisätään
+// ja kesken jääneet päivitetään valmiiksi, jos pilvessä ne ovat jo päättyneet.
+async function cloudRestoreDuels(){
+  if(!cloud.sb||!cloud.user)return;
+  const{data,error}=await cloud.sb.from('duels').select('id,challenger,challenger_nick,opponent,opponent_nick,track,track_ver,car,phys,rematch_of,challenger_ms,challenger_inputs,opponent_ms,state,created_at,answered_at,expires_at').order('created_at',{ascending:false}).limit(60);
+  if(error)throw error;
+  const me=cloud.user.id,all=loadJSON(DKEY,[]);let ch=0;
+  const ST={done:'done',expired:'expired',cancelled:'cancelled'};
+  for(const r of data||[]){
+    if(!THEMES[r.track]||!CARS[r.car])continue;
+    const host=r.challenger===me,role=host?'host':'guest';
+    const ex=all.find(x=>x.id===r.id&&x.role===role);
+    const st=ST[r.state]||(host?'sent':null);
+    if(!st)continue;   // vastaamatonta kutsua ei palauteta: kaveri avaa sen linkistä
+    const myMs=host?r.challenger_ms:r.opponent_ms,theirMs=host?r.opponent_ms:r.challenger_ms;
+    if(ex){
+      if(ex.status!=='done'&&st==='done'){ex.status='done';ex.their={t:theirMs!=null?theirMs/1000:null};if(!ex.mine&&myMs!=null)ex.mine={t:myMs/1000};ex.updated=Date.now();ch++;}
+      continue;
+    }
+    const t0=Date.parse(r.created_at)||Date.now(),t1=Date.parse(r.answered_at||r.created_at)||t0;
+    all.push({id:r.id,role,opp:(host?r.opponent_nick:r.challenger_nick)||(host&&st==='sent'?null:'Kaveri'),oppId:(host?r.opponent:r.challenger)||undefined,
+      rematchOf:r.rematch_of||undefined,track:r.track,car:r.car,ver:r.track_ver,phys:r.phys,tries:3,
+      mine:myMs!=null?(host&&r.challenger_inputs?{t:myMs/1000,run:r.challenger_inputs}:{t:myMs/1000}):null,
+      their:theirMs!=null?{t:theirMs/1000}:null,status:st,created:t0,sentAt:host?t0:undefined,updated:t1,
+      expiresAt:r.expires_at?Date.parse(r.expires_at):undefined,cloud:true,restored:true});
+    ch++;
+  }
+  if(!ch)return;
+  all.sort((a,b)=>(b.updated||b.created||0)-(a.updated||a.created||0));
+  saveJSON(DKEY,all.slice(0,60));
+  updateBadge();
+  if(!document.querySelector('section[data-tab=haasteet]').hidden)renderChallenges();
+  if(!document.querySelector('section[data-tab=kaverit]').hidden)renderFriends();
+  if(!document.querySelector('section[data-tab=profiili]').hidden)renderProfile();
+  try{achCheck(true);}catch(e){}
+}
 async function cloudPollDuels(){
   if(!cloud.user||polling)return;
   if(expireDuels()){updateBadge();if(duel)renderChallengeBtn();}
@@ -3679,6 +3762,7 @@ let shake=0,fovK=0;
 var fxReady;   // var: käytettävissä jo ennen kuin tämä lohko on ajettu (kamera ja kisan aloitus kutsuvat varhain)
 function fxReset(){if(!fxReady)return;fwLife.fill(0);fwQueue.length=0;cf.count=0;shake=0;}
 function celebrate(big){
+  try{cheer(big?0.3:0.2,big?3.2:2.4);}catch(e){}
   // Ilotulitteet maalilinjan takana auton edessä, isompana ennätyksestä tai uudesta mitalista
   const n=big?7:4;
   for(let k=0;k<n;k++){const p=sample(Math.min(L-2,FIN+7+Math.random()*10)),side=(Math.random()-.5)*7;
