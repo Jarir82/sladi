@@ -132,6 +132,20 @@ details.fr>summary::after{content:'›';flex:none;font-size:20px;color:#5a606b;t
 .cdot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:4px;background:#6f7682}.cdot.ok{background:#3ddc6a;box-shadow:0 0 8px rgba(61,220,106,.6)}.cdot.wait{background:#ffd23f}.cdot.err{background:#ff6b5b}
 .cid{margin:6px 0 0 22px;font-size:11px;color:#5a606b;font-variant-numeric:tabular-nums}.cid:empty{display:none}
 .toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:7;display:flex;align-items:center;gap:10px;width:min(400px,calc(100% - 24px));padding:10px 12px;border-radius:16px;background:#1d212a;border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 40px rgba(0,0,0,.5);color:#fff;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;cursor:pointer}
+.ach{padding:4px 0}
+.achr{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid rgba(255,255,255,.05)}
+.achr:first-child{border-top:0}
+.achic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:21px;background:#232833;filter:grayscale(1);opacity:.45}
+.achr.on .achic{filter:none;opacity:1;background:linear-gradient(135deg,rgba(255,210,63,.25),rgba(255,138,61,.18));box-shadow:inset 0 0 0 1px rgba(255,210,63,.35)}
+.achtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.achtx b{font-size:14px;color:#8d94a1}.achr.on .achtx b{color:#fff}
+.achtx small{font-size:12px;color:#7d8490;line-height:1.3}
+.achbar{display:block;height:4px;border-radius:4px;background:#262b35;margin-top:5px;overflow:hidden}.achbar b{display:block;height:100%;background:linear-gradient(90deg,#ff8a3d,#ffd23f);border-radius:4px}
+.achp{font-size:12px;font-weight:700;color:#a9b0bc;font-variant-numeric:tabular-nums}
+.achok{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#ffd23f;color:#0f1115;font-weight:900;font-size:13px}
+.achmore{display:block;width:100%;padding:12px;border:0;border-top:1px solid rgba(255,255,255,.05);background:none;color:#ffd23f;font:inherit;font-weight:700;font-size:13px}
+#achCount{margin-left:auto;font-variant-numeric:tabular-nums}
+.toast.ach{border-color:rgba(255,210,63,.55);color:#fff}.toast.ach>span.achic{flex:none;filter:none;opacity:1;width:36px;height:36px;font-size:19px;background:linear-gradient(135deg,rgba(255,210,63,.3),rgba(255,138,61,.2))}
 .toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .toast.win{border-color:rgba(61,220,106,.5)}.toast.lose{border-color:rgba(255,107,91,.45)}
 .toast>span:not(.av){flex:1;display:flex;flex-direction:column;min-width:0}.toast .av{flex:none}.toast.win,.toast.lose,.toast.tie{color:#fff}.toast b{font-size:14px}.toast small{font-size:12px;color:#a9b0bc}
@@ -520,6 +534,8 @@ button.li{cursor:pointer}button.li:focus-visible{outline:3px solid #ffd23f;outli
         </div>
         <div class="level" id="level"></div>
         <div class="stats" id="stats"></div>
+        <div class="lbl"><span>Saavutukset</span><span id="achCount"></span></div>
+        <div id="ach" class="group ach"></div>
         <div class="lbl"><span>Parhaat ajat</span></div>
         <div id="bests" class="group pad"></div>
         <div class="lbl"><span>Pilvitallennus</span></div>
@@ -665,20 +681,26 @@ function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;
 const THEMES={
   // Japani: kapea asfalttinen vuoristotie (sisäinen tunniste pysyy 'kaupunki', jotta ennätykset ja linkit säilyvät)
   kaupunki:{name:'Japani',surface:'Asfaltti',seed:42,sky:'#d7e3e2',grass:'#5f8c47',speck:['rgba(30,60,25,.18)','rgba(170,200,120,.14)'],sun:0xffe6c4,hemiSky:0xf4f1ea,hemiGround:0x55603f,fog:[50,100],
-    road:'#45484f',roadNoise:0.03,roadTex:'asphalt',shoulderA:'#9d9d97',shoulderB:'#9d9d97',side:null,center:'#f2f2ee',edge:'#f2f2ee',gate:['#d6452b','#d6452b'],gateStyle:'jp',labels:['スタート','ゴール'],scenery:'japan'},
+    road:'#45484f',roadNoise:0.03,roadTex:'asphalt',shoulderA:'#9d9d97',shoulderB:'#9d9d97',side:null,center:'#f2f2ee',edge:'#f2f2ee',gate:['#d6452b','#d6452b'],gateStyle:'jp',labels:['スタート','ゴール'],scenery:'japan',v:'vuori',
+    // Vuoristotie: isommat ja pidemmät nousut ja laskut, vain pari harjannetta
+    hills:{knot:36,amp:3.0,bumps:2,bh:0.45,bw:9}},
   suomi:{name:'Suomi',surface:'Sora',seed:23,sky:'#b9d3c4',grass:'#6f9a48',sun:0xffd59a,hemiSky:0xe8f1ff,hemiGround:0x4d5a3a,
     // Soratie: hiekanruskea pinta, pito vähän asfalttia heikompi ja renkaista nousee pölyä
-    road:'#a68f6c',roadNoise:0.07,gravel:true,shoulderA:'#a9b07a',shoulderB:'#a9b07a',side:null,center:null,edge:null,gate:['#1f5fbf','#1f5fbf'],gateStyle:'fi',scenery:'finland',grip:0.84,dust:'#cdb68c',skid:'#6d5a3f',v:'sora'},
+    road:'#a68f6c',roadNoise:0.07,gravel:true,shoulderA:'#a9b07a',shoulderB:'#a9b07a',side:null,center:null,edge:null,gate:['#1f5fbf','#1f5fbf'],gateStyle:'fi',scenery:'finland',grip:0.84,dust:'#cdb68c',skid:'#6d5a3f',v:'maki',
+    // Korkeuserot: loivat mäet (solmuväli, korkeus) ja jyrkät harjanteet, joiden päällä auto kevenee
+    hills:{knot:30,amp:2.0,bumps:5,bh:0.55,bw:9}},
   // Lumirata: heikompi pito, pidemmät sladit
   ruotsi:{name:'Ruotsi',surface:'Lumi',seed:314,sky:'#dde6ee',grass:'#f2f5f8',speck:['rgba(140,160,190,.16)','rgba(255,255,255,.6)'],sun:0xfff0dc,sunI:2.1,hemiSky:0xe4ecff,hemiGround:0xaab6c6,fog:[45,100],
-    road:'#a9b3be',roadTex:'snow',shoulderA:'#eef2f5',shoulderB:'#eef2f5',side:null,center:null,edge:null,gate:['#1d5fa8','#1d5fa8'],gateStyle:'se',labels:['START','MÅL'],scenery:'sweden',grip:0.72,snow:true,dust:'#f4f6f8',skid:'#7c8792'}
+    road:'#a9b3be',roadTex:'snow',shoulderA:'#eef2f5',shoulderB:'#eef2f5',side:null,center:null,edge:null,gate:['#1d5fa8','#1d5fa8'],gateStyle:'se',labels:['START','MÅL'],scenery:'sweden',grip:0.72,snow:true,dust:'#f4f6f8',skid:'#7c8792',v:'talvi',
+    // Talvitie: keskikokoiset mäet ja kolme harjannetta. Lumella kevenevä auto karkaa helposti
+    hills:{knot:32,amp:2.2,bumps:3,bh:0.5,bw:9}}
 };
 let gripK=1;
 let trackId='kaupunki';
 try{const t=localStorage.getItem('poytaralli-track');if(THEMES[t])trackId=t;}catch(e){}
 const hemi=new THREE.HemisphereLight(0xfff4e0,0x6b5a48,1.1);scene.add(hemi);
 let world=new THREE.Group();scene.add(world);
-let L,N,DS,SP,TX,TZ,NX,NZ,START,FIN,CPS,CURV,BX0,BX1,BZ0,BZ1,hash;
+let L,N,DS,SP,TX,TZ,NX,NZ,START,FIN,CPS,CURV,BX0,BX1,BZ0,BZ1,hash,Y,GY,KY,HY=false,HMAP=null;
 const HC=6,hkey=(a,b)=>a*100003+b;
 const sIdx=s=>Math.round(s/DS);
 const checkTex=canvasTex(64,16,(g)=>{for(let x=0;x<8;x++)for(let y=0;y<2;y++){g.fillStyle=(x+y)%2?'#111':'#fafafa';g.fillRect(x*8,y*8,8,8);}});
@@ -706,17 +728,46 @@ function genTrack(seed,maxLen=300,tightP=0.5,strP=0.25){
   for(let i=0;i<8;i++)step(5,0);
   return pts;
 }
+
+// Radan korkeusprofiili matkan funktiona. Vain yhteenlaskua ja kertolaskua, jotta peli ja palvelin laskevat täsmälleen saman.
+// Y = korkeus, GY = kaltevuus (nousu/matka), KY = pystykaarevuus (negatiivinen = harjanne, jonka päällä auto kevenee).
+function genHeights(th){
+  Y=new Float64Array(N);GY=new Float64Array(N);KY=new Float64Array(N);HY=!!th.hills;
+  if(!HY)return;
+  const H=th.hills,T=mulberry32(th.seed*131+7),K=H.knot,nk=Math.ceil(L/K)+4,kn=[];
+  for(let k=0;k<nk;k++)kn.push((T()*2-1)*H.amp);
+  const bumps=[];for(let b=0;b<H.bumps;b++)bumps.push([START+30+T()*(FIN-START-60),H.bw*(0.8+T()*0.4),H.bh*(0.7+T()*0.6)]);
+  const sm=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+  for(let i=0;i<N;i++){
+    const sv=i*DS,u=sv/K,k=Math.floor(u),t=u-k,q=j=>kn[Math.min(nk-1,Math.max(0,j))];
+    const p0=q(k-1),p1=q(k),p2=q(k+1),p3=q(k+2);
+    let y=0.5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t*t+(-p0+3*p1-3*p2+p3)*t*t*t);
+    for(const[bs,bw,bh]of bumps){const z=(sv-bs)/bw;if(z>-1&&z<1){const w=1-z*z;y+=bh*w*w;}}
+    // Lähtö ja maali tasaisella
+    y*=sm((sv-START-2)/18)*sm((FIN-4-sv)/18);
+    Y[i]=y;
+  }
+  const W=5;
+  for(let i=0;i<N;i++){const a=Math.max(0,i-W),b=Math.min(N-1,i+W);GY[i]=(Y[b]-Y[a])/((b-a)*DS);}
+  for(let i=0;i<N;i++){const a=Math.max(0,i-W),b=Math.min(N-1,i+W);KY[i]=(GY[b]-GY[a])/((b-a)*DS);}
+}
 function distTrack(x,z,maxR){
   const cx=Math.floor(x/HC),cz=Math.floor(z/HC),r=Math.ceil(maxR/HC);let bd=maxR*maxR;
   for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){const l=hash.get(hkey(cx+a,cz+b));if(!l)continue;for(const i of l){const dx=SP[i].x-x,dz=SP[i].z-z,d=dx*dx+dz*dz;if(d<bd)bd=d;}}
   return Math.sqrt(bd);
 }
+
+// Mäkien varjostus (vain ulkoasu): kameraa kohti nouseva rinne vaaleampi, laskeva tummempi, harjanteen laki vaalea ja notkon pohja tumma.
+// Valon suunta on kameran puolelta (rata etenee -z-suuntaan), joten ylämäki näkyy aina vaaleana ja alamäki tummana.
+const HS_L=(()=>{const x=-0.35,z=1,l=Math.hypot(x,z);return[x/l,z/l];})();
+const shadeOf=(gx,gz,ky)=>Math.max(0.6,Math.min(1.4,1-(gx*HS_L[0]+gz*HS_L[1])*2.6-ky*7));
+function hillShade(i){return shadeOf(GY[i]*TX[i],GY[i]*TZ[i],KY[i]);}
 function ribbon(a,b,y,colorFn,filter,map,vLen=4){
   const pos=[],col=[],uv=[],c=new THREE.Color();
   for(let i=0;i<N-1;i++){
     if(filter&&!filter(i))continue;
-    const j=i+1;colorFn(i,c);
-    for(const[k,o]of[[i,a],[i,b],[j,b],[i,a],[j,b],[j,a]]){pos.push(SP[k].x+NX[k]*o,y,SP[k].z+NZ[k]*o);col.push(c.r,c.g,c.b);uv.push((o-a)/(b-a),k*DS/vLen);}
+    const j=i+1;colorFn(i,c);if(HY){const f=hillShade(i);c.r*=f;c.g*=f;c.b*=f;}
+    for(const[k,o]of[[i,a],[i,b],[j,b],[i,a],[j,b],[j,a]]){pos.push(SP[k].x+NX[k]*o,y+(HY?Y[k]:0),SP[k].z+NZ[k]*o);col.push(c.r,c.g,c.b);uv.push((o-a)/(b-a),k*DS/vLen);}
   }
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
@@ -724,7 +775,7 @@ function ribbon(a,b,y,colorFn,filter,map,vLen=4){
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   g.computeVertexNormals();
   const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:map?0.95:0.85,map:map||null}));
-  m.receiveShadow=true;world.add(m);
+  m.receiveShadow=true;m.userData.ribbon=true;world.add(m);
 }
 // Sorapinnan tekstuuri: hiekkapohja, tuhansia pieniä kiviä ja muutama isompi pikkukivi; toistuu saumattomasti tien suunnassa
 let gravelTex=null;
@@ -1086,7 +1137,7 @@ function lakeLife(cx,cz,rad,ph,avoidA){
 const lilyGeo=new THREE.CylinderGeometry(1,1,0.01,10,1,false,0.3,Math.PI*2-0.6);
 function finlandScenery(){
   const SS=!!THEMES[trackId].superSpecial;
-  const lakes=[];
+  const lakes=sceneLakes;
   // Järvet radan tuntumassa, mutta ei sen päällä
   for(let gx=BX0-34;gx<=BX1+34;gx+=13)for(let gz=BZ0-30;gz<=BZ1+30;gz+=13){
     if(R()>0.5)continue;
@@ -1200,7 +1251,7 @@ function crashedCar(x,z,yaw){
   world.add(grp);
 }
 function swedenScenery(){
-  const lakes=[];
+  const lakes=sceneLakes;
   for(let gx=BX0-34;gx<=BX1+34;gx+=13)for(let gz=BZ0-30;gz<=BZ1+30;gz+=13){
     if(R()>0.45)continue;
     const cx=gx+(R()-.5)*6,cz=gz+(R()-.5)*6,rad=4+R()*6,d=distTrack(cx,cz,30);
@@ -1309,6 +1360,29 @@ function cornerSigns(){
       world.add(grp);
     }
     i=j+1;
+  }
+}
+
+// Harjannekyltit: varoituskolmio ennen jyrkkiä harjanteita, joiden päällä auto kevenee
+const crestTex=canvasTex(128,112,(g,w,h)=>{
+  g.fillStyle='#d6452b';g.beginPath();g.moveTo(w/2,4);g.lineTo(w-4,h-6);g.lineTo(4,h-6);g.closePath();g.fill();
+  g.fillStyle='#ffd23f';g.beginPath();g.moveTo(w/2,22);g.lineTo(w-20,h-16);g.lineTo(20,h-16);g.closePath();g.fill();
+  g.fillStyle='#1b1b1e';g.beginPath();g.moveTo(30,h-24);g.quadraticCurveTo(w/2,28,w-30,h-24);g.closePath();g.fill();});
+const crestGeo=new THREE.PlaneGeometry(1.15,1.0);crestGeo.rotateY(Math.PI);
+function crestSigns(){
+  for(let i=sIdx(START+15);i<sIdx(FIN-5);i++){
+    if(!(KY[i]<-0.022&&KY[i]<=KY[i-1]&&KY[i]<=KY[i+1]))continue;
+    const k=Math.max(0,i-Math.round(9/DS));let placed=false;
+    for(const side of[1,-1]){
+      const px=SP[k].x+NX[k]*side*(HW+1.3),pz=SP[k].z+NZ[k]*side*(HW+1.3);
+      if(distTrack(px,pz,6)<HW+1.0||signAt.some(a=>Math.hypot(a[0]-px,a[1]-pz)<2.6)||nearCrowd(px,pz,2))continue;
+      signAt.push([px,pz]);
+      const grp=new THREE.Group();grp.position.set(px,0,pz);grp.rotation.y=Math.atan2(TX[k],TZ[k]);
+      const post=new THREE.Mesh(geoBox,mat('#d9d6cf'));post.scale.set(0.08,1.3,0.08);post.position.y=0.65;post.castShadow=true;grp.add(post);
+      const face=new THREE.Mesh(crestGeo,new THREE.MeshStandardMaterial({map:crestTex,transparent:true,alphaTest:0.5,side:THREE.DoubleSide,roughness:0.7}));face.position.set(0,1.55,0);face.castShadow=true;grp.add(face);
+      world.add(grp);placed=true;break;
+    }
+    i+=Math.round(12/DS);
   }
 }
 
@@ -1497,8 +1571,8 @@ function buildWorld(id){
   sun.color.setHex(th.sun);hemi.color.setHex(th.hemiSky);hemi.groundColor.setHex(th.hemiGround);
   document.body.style.background=th.sky;
   const wc=worldCache[id];
-  if(wc){({L,N,DS,SP,TX,TZ,NX,NZ,START,FIN,CPS,CURV,BX0,BX1,BZ0,BZ1,hash}=wc.g);crowds=wc.crowds;crowdAt=wc.crowdAt;signAt=wc.signAt;world=wc.world;scene.add(world);return;}
-  world=new THREE.Group();scene.add(world);
+  if(wc){({L,N,DS,SP,TX,TZ,NX,NZ,START,FIN,CPS,CURV,BX0,BX1,BZ0,BZ1,hash,Y,GY,KY,HY,HMAP}=wc.g);crowds=wc.crowds;crowdAt=wc.crowdAt;signAt=wc.signAt;world=wc.world;scene.add(world);return;}
+  world=new THREE.Group();scene.add(world);sceneLakes=[];
   // Rata
   const curve=new THREE.CatmullRomCurve3(genTrack(th.seed,th.len,th.tight,th.straight),false,'centripetal');
   L=curve.getLength();N=Math.round(L/0.2)+1;DS=L/(N-1);
@@ -1509,6 +1583,7 @@ function buildWorld(id){
   {const raw=new Float32Array(N);
    for(let i=0;i<N;i++){const a=Math.max(0,i-6),b=Math.min(N-1,i+6);let d=Math.atan2(TZ[b],TX[b])-Math.atan2(TZ[a],TX[a]);d=Math.atan2(Math.sin(d),Math.cos(d));raw[i]=d/((b-a)*DS);}
    for(let i=0;i<N;i++){let s=0,n=0;for(let k=-8;k<=8;k++){const j=i+k;if(j<0||j>=N)continue;s+=raw[j];n++;}CURV[i]=s/n;}}
+  genHeights(th);
   BX0=1e9;BX1=-1e9;BZ0=1e9;BZ1=-1e9;
   for(const p of SP){BX0=Math.min(BX0,p.x);BX1=Math.max(BX1,p.x);BZ0=Math.min(BZ0,p.z);BZ1=Math.max(BZ1,p.z);}
   hash=new Map();
@@ -1516,7 +1591,7 @@ function buildWorld(id){
   // Maa
   const gw=BX1-BX0+240,gd=BZ1-BZ0+240,gt=grassTex(th.grass,th.speck);gt.repeat.set(gw/6.6,gd/6.6);
   // Maahan vaihtelua: isot vaaleammat ja tummemmat laikut sekä kulunut piennar tien vieressä (verteksiväreinä)
-  const gGeo=new THREE.PlaneGeometry(gw,gd,Math.round(gw/2.4),Math.round(gd/2.4)),gp=gGeo.attributes.position,gcol=new Float32Array(gp.count*3);
+  const gr=HY?1.5:2.4,gGeo=new THREE.PlaneGeometry(gw,gd,Math.round(gw/gr),Math.round(gd/gr)),gp=gGeo.attributes.position,gcol=new Float32Array(gp.count*3);
   const gcx=(BX0+BX1)/2,gcz=(BZ0+BZ1)/2,snowy=!!th.snow,ws=th.verge||(snowy?[0.9,0.93,0.98]:[0.86,0.8,0.68]);
   for(let k=0;k<gp.count;k++){
     const x=gcx+gp.getX(k),z=gcz-gp.getY(k);
@@ -1528,7 +1603,7 @@ function buildWorld(id){
   }
   gGeo.setAttribute('color',new THREE.BufferAttribute(gcol,3));
   const ground=new THREE.Mesh(gGeo,new THREE.MeshStandardMaterial({map:gt,roughness:1,vertexColors:true}));
-  ground.rotation.x=-Math.PI/2;ground.position.set((BX0+BX1)/2,0,(BZ0+BZ1)/2);ground.receiveShadow=true;world.add(ground);
+  ground.rotation.x=-Math.PI/2;ground.position.set((BX0+BX1)/2,0,(BZ0+BZ1)/2);ground.receiveShadow=true;ground.userData.ground=true;world.add(ground);
   // Tie
   if(th.side){ribbon(HW+0.28,HW+0.75,0.008,(i,c)=>c.set(th.side));ribbon(-HW-0.75,-HW-0.28,0.008,(i,c)=>c.set(th.side));}
   const rn=i=>{const v=Math.sin(i*12.9898)*43758.5453;return v-Math.floor(v);};
@@ -1547,11 +1622,74 @@ function buildWorld(id){
   gate(START,th.gate[0],lb[0],th.gateStyle);gate(FIN,th.gate[1],lb[1],th.gateStyle);
   cornerSigns();
   buildCrowds(th);
+  if(HY)crestSigns();
   // Maisema samasta siemenestä
   R=mulberry32(th.seed*7919+11);
   if(th.scenery==='finland')finlandScenery();else if(th.scenery==='sweden')swedenScenery();else if(th.scenery==='japan')japanScenery();else cityScenery();
   flushStatic();
-  worldCache[id]={g:{L,N,DS,SP,TX,TZ,NX,NZ,START,FIN,CPS,CURV,BX0,BX1,BZ0,BZ1,hash},crowds,crowdAt,signAt,world};
+  applyTerrain(th);
+  worldCache[id]={g:{L,N,DS,SP,TX,TZ,NX,NZ,START,FIN,CPS,CURV,BX0,BX1,BZ0,BZ1,hash,Y,GY,KY,HY,HMAP},crowds,crowdAt,signAt,world};
+}
+
+// ---------- Maasto: korkeuskartta radan korkeusprofiilista ----------
+// Tie on poikittain vaakasuorassa ja seuraa profiilia Y. Kauempana maasto seuraa samaa profiilia loivemmin ja kohoaa hieman
+// tiestä poispäin. Järvien kohdalla maa tasataan. Kaikki maiseman osat nostetaan lopuksi maan pinnalle.
+let sceneLakes=[];
+const HM_R=1,HM_PAD=130;
+function groundH(x,z){
+  if(!HY||!HMAP)return 0;
+  const M=HMAP,fx=(x-M.x0)/HM_R,fz=(z-M.z0)/HM_R;
+  const ix=Math.max(0,Math.min(M.nx-2,Math.floor(fx))),iz=Math.max(0,Math.min(M.nz-2,Math.floor(fz)));
+  const tx=Math.max(0,Math.min(1,fx-ix)),tz=Math.max(0,Math.min(1,fz-iz)),h=M.h,n=M.nx,k=iz*n+ix;
+  return (h[k]*(1-tx)+h[k+1]*tx)*(1-tz)+(h[k+n]*(1-tx)+h[k+n+1]*tx)*tz;
+}
+function trackY(s){return HY?sample(s).y:0;}
+function applyTerrain(th){
+  HMAP=null;if(!HY)return;
+  const x0=BX0-HM_PAD,z0=BZ0-HM_PAD,nx=Math.ceil((BX1-BX0+2*HM_PAD)/HM_R)+1,nz=Math.ceil((BZ1-BZ0+2*HM_PAD)/HM_R)+1;
+  const D=new Float32Array(nx*nz).fill(1e9),NH=new Float32Array(nx*nz),RB=HW+16;
+  for(let i=0;i<N;i+=2){
+    const px=SP[i].x,pz=SP[i].z,ax=Math.max(0,Math.floor((px-RB-x0)/HM_R)),bx=Math.min(nx-1,Math.ceil((px+RB-x0)/HM_R)),az=Math.max(0,Math.floor((pz-RB-z0)/HM_R)),bz=Math.min(nz-1,Math.ceil((pz+RB-z0)/HM_R));
+    for(let iz=az;iz<=bz;iz++){const dz=z0+iz*HM_R-pz;for(let ix=ax;ix<=bx;ix++){const dx=x0+ix*HM_R-px,d=dx*dx+dz*dz,k=iz*nx+ix;if(d<D[k]){D[k]=d;NH[k]=Y[i];}}}
+  }
+  // Kaukokenttä: profiili z:n funktiona (rata etenee aina -z-suuntaan)
+  const zs=[],ys=[];for(let i=0;i<N;i+=4){zs.push(SP[i].z);ys.push(Y[i]);}
+  const yAtZ=z=>{if(z>=zs[0])return ys[0];const m=zs.length-1;if(z<=zs[m])return ys[m];let lo=0,hi=m;while(hi-lo>1){const md=(lo+hi)>>1;if(zs[md]>z)lo=md;else hi=md;}const t=(zs[lo]-z)/Math.max(1e-6,zs[lo]-zs[hi]);return ys[lo]+(ys[hi]-ys[lo])*t;};
+  const sm=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+  const h=new Float32Array(nx*nz),W=new Float32Array(nx*nz);
+  for(let iz=0;iz<nz;iz++)for(let ix=0;ix<nx;ix++){
+    const k=iz*nx+ix,x=x0+ix*HM_R,z=z0+iz*HM_R,d=Math.sqrt(D[k]);
+    const far=yAtZ(z)*0.8+(vnoise(x/22+9,z/22+4)-0.5)*2.4+Math.min(3.5,Math.max(0,(Math.min(d,60)-HW-6)*0.07));
+    const w=d<=HW+0.9?1:d>=RB?0:1-sm((d-HW-0.9)/(RB-HW-0.9));
+    const sink=d<HW?0.25:d<HW+0.6?0.25-0.2*(d-HW)/0.6:0.05;
+    h[k]=(NH[k]-sink)*w+far*(1-w);W[k]=w;   // maa hieman tien alapuolelle, ettei se puhkaise tietä
+  }
+  HMAP={x0,z0,nx,nz,h};
+  // Järvet tasaisiksi
+  for(const l of sceneLakes){
+    const lv=groundH(l.x,l.z),R1=l.r*1.15+0.8,R2=R1+4.5;
+    const ax=Math.max(0,Math.floor((l.x-R2-x0)/HM_R)),bx=Math.min(nx-1,Math.ceil((l.x+R2-x0)/HM_R)),az=Math.max(0,Math.floor((l.z-R2-z0)/HM_R)),bz=Math.min(nz-1,Math.ceil((l.z+R2-z0)/HM_R));
+    for(let iz=az;iz<=bz;iz++)for(let ix=ax;ix<=bx;ix++){const k=iz*nx+ix,dd=Math.hypot(x0+ix*HM_R-l.x,z0+iz*HM_R-l.z),f=(1-sm((dd-R1)/(R2-R1)))*(1-W[k]);h[k]=h[k]*(1-f)+lv*f;}
+  }
+  // Maiseman osat maan pinnalle
+  const lift=(o)=>{
+    if(o.userData.ground){
+      const g=o.geometry,pa=g.attributes.position;
+      const ca=g.attributes.color;
+      for(let k=0;k<pa.count;k++){const x=o.position.x+pa.getX(k),z=o.position.z-pa.getY(k);pa.setZ(k,groundH(x,z));
+        if(ca){const gx=(groundH(x+1,z)-groundH(x-1,z))/2,gz=(groundH(x,z+1)-groundH(x,z-1))/2,f=Math.max(0.7,Math.min(1.3,1-(gx*HS_L[0]+gz*HS_L[1])*2.2));ca.setXYZ(k,ca.getX(k)*f,ca.getY(k)*f,ca.getZ(k)*f);}}
+      if(ca)ca.needsUpdate=true;
+      pa.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();return;}
+    const ident=o.position.lengthSq()===0&&o.rotation.x===0&&o.rotation.y===0&&o.rotation.z===0&&o.scale.x===1&&o.scale.y===1&&o.scale.z===1;
+    if(o.userData.ribbon)return;   // tie on tehty valmiiksi profiilin korkeudelle
+    if(ident&&o.isMesh){
+      const g=o.geometry,pa=g.attributes.position;
+      for(let k=0;k<pa.count;k++)pa.setY(k,pa.getY(k)+groundH(pa.getX(k),pa.getZ(k)));
+      pa.needsUpdate=true;g.computeBoundingSphere();g.computeBoundingBox();return;}
+    if(ident&&!o.isMesh){for(const c of o.children)lift(c);return;}
+    o.position.y+=groundH(o.position.x,o.position.z);
+  };
+  for(const o of world.children)lift(o);
 }
 buildWorld(trackId);
 function prebuildWorlds(){
@@ -1848,12 +1986,15 @@ function ghostOf(store,type,color){if(!store[type]){store[type]=makeCar(color,tr
 function setCarMesh(){if(carMesh)scene.remove(carMesh);carMesh=makeCar(CARS[carId].color,false,carId);}
 
 // ---------- Pelilogiikka: auto kulkee valmista reittiä, pelaaja säätää vain vauhtia ----------
-const COAST=2, GRIP=8, PHYS='2', PRE=180;   // PRE: lähtövalojen kesto askelina (3 s); kierrokset lasketaan osana ajoa   // PHYS: fysiikan versio, haasteet vertailukelpoisia vain saman version sisällä
+const COAST=2, GRIP=8, PHYS='2', PRE=180;
+// Mäet: GV = painovoiman vaikutus, SLV = kuinka paljon kaltevuus muuttaa huippunopeutta, AIR = pito/teho ilmassa
+const GV=4, SLV=1.0, AIRF=0.35;   // PRE: lähtövalojen kesto askelina (3 s); kierrokset lasketaan osana ajoa   // PHYS: fysiikan versio, haasteet vertailukelpoisia vain saman version sisällä
 function sample(s){
   s=Math.max(0,Math.min(L-1e-3,s));const f=s/DS,i=Math.min(N-2,Math.floor(f)),j=i+1,t=f-i;
-  return{x:SP[i].x+(SP[j].x-SP[i].x)*t,z:SP[i].z+(SP[j].z-SP[i].z)*t,tx:TX[i]+(TX[j]-TX[i])*t,tz:TZ[i]+(TZ[j]-TZ[i])*t,c:CURV[i]+(CURV[j]-CURV[i])*t};
+  return{x:SP[i].x+(SP[j].x-SP[i].x)*t,z:SP[i].z+(SP[j].z-SP[i].z)*t,tx:TX[i]+(TX[j]-TX[i])*t,tz:TZ[i]+(TZ[j]-TZ[i])*t,c:CURV[i]+(CURV[j]-CURV[i])*t,
+    y:Y[i]+(Y[j]-Y[i])*t,g:GY[i]+(GY[j]-GY[i])*t,k:KY[i]+(KY[j]-KY[i])*t};
 }
-const newCar=(cid=carId)=>({P:CARS[cid],s:START,v:0,load:0,lat:0,yaw:0,c:0,x:0,y:0,z:0,h:0,crashT:0,cvx:0,cvz:0,vy:0,spin:0,blink:0,steps:-PRE,nextCp:0,done:null,rpm:0,lmult:1,lend:0,lq:null});
+const newCar=(cid=carId)=>({P:CARS[cid],s:START,v:0,load:0,lat:0,yaw:0,c:0,x:0,y:0,z:0,h:0,crashT:0,cvx:0,cvz:0,vy:0,spin:0,air:false,gf:1,blink:0,steps:-PRE,nextCp:0,done:null,rpm:0,lmult:1,lend:0,lq:null});
 const car=newCar();
 const keyIn={gas:false,brake:false},touchIn={gas:false,brake:false};
 let state='menu',countT=0,splits=[],rec=[],lastCode=-1,acc=0,finalTime=0;
@@ -1917,17 +2058,31 @@ function simStep(c,code,hk){
     c.crashT--;
     c.x+=c.cvx*DT;c.z+=c.cvz*DT;c.cvx*=0.955;c.cvz*=0.955;
     c.h+=c.spin*DT;c.spin*=0.96;
-    if(c.crashT===0){c.v=0;c.lat=0;c.yaw=0;c.load=0;c.blink=60;poseOnTrack(c);hk.respawn&&hk.respawn();}
+    if(c.crashT===0){c.v=0;c.lat=0;c.yaw=0;c.load=0;c.air=false;c.gf=1;c.blink=60;poseOnTrack(c);hk.respawn&&hk.respawn();}
   }else{
     const prevS=c.s,gas=code&1,brake=code&2;
     const P=c.P;
-    if(gas)c.v+=P.acc*(1-0.5*c.v/P.vmax)*(c.steps<c.lend?c.lmult:1)*DT;
-    if(brake)c.v-=P.brake*DT;
-    if(!gas&&!brake)c.v-=(code&4?P.brake*0.5:COAST)*DT;
-    c.v=Math.min(P.vmax,Math.max(0,c.v));
+    if(HY){
+      // Mäet: ylämäessä huippunopeus laskee ja vauhti hiipuu, alamäessä päinvastoin. Ilmassa renkaat eivät vedä eivätkä jarruta.
+      const h0=sample(c.s),air=c.air?AIRF:1,vcap=P.vmax*(1-SLV*Math.max(-0.25,Math.min(0.25,h0.g)));
+      if(gas&&c.v<vcap)c.v+=P.acc*(1-0.5*c.v/P.vmax)*(c.steps<c.lend?c.lmult:1)*air*DT;
+      if(brake)c.v-=P.brake*air*DT;
+      if(!gas&&!brake)c.v-=(code&4?P.brake*0.5:COAST)*DT;
+      c.v-=GV*h0.g*DT;
+      if(c.v>vcap)c.v=Math.max(vcap,c.v-(c.v-vcap)*3*DT);
+      c.v=Math.max(0,c.v);
+    }else{
+      if(gas)c.v+=P.acc*(1-0.5*c.v/P.vmax)*(c.steps<c.lend?c.lmult:1)*DT;
+      if(brake)c.v-=P.brake*DT;
+      if(!gas&&!brake)c.v-=(code&4?P.brake*0.5:COAST)*DT;
+      c.v=Math.min(P.vmax,Math.max(0,c.v));
+    }
     c.s=Math.min(L-1,c.s+c.v*DT);
-    const cv=sample(c.s).c,sg=Math.sign(cv);
-    c.load=c.v*c.v*Math.abs(cv)/(GRIP*gripK*P.grip);                 // sivuttaiskuorma suhteessa pitoon
+    const sp=sample(c.s),cv=sp.c,sg=Math.sign(cv);
+    let gf=1;
+    // Harjanteella auto kevenee (pito heikkenee), notkossa painuu (pito paranee)
+    if(HY){gf=Math.min(1.6,1+sp.k*c.v*c.v/GV);c.gf=gf;c.air=gf<0.35;gf=Math.max(0.3,gf);}
+    c.load=c.v*c.v*Math.abs(cv)/(GRIP*gripK*P.grip*gf);                 // sivuttaiskuorma suhteessa pitoon
     if(c.load>1)c.lat-=sg*(c.load-1)*c.v*P.latRate*DT;            // liian kova vauhti: auto ajautuu kohti ulkoreunaa
     else{const back=(1-c.load)*P.recov*DT;c.lat=c.lat>0?Math.max(0,c.lat-back):Math.min(0,c.lat+back);}
     const ang=Math.min(1,Math.max(0,(c.load-P.angStart)/P.angRange))*P.angMax;  // auto heittää sladiin jo kevyessä mutkassa
@@ -1964,10 +2119,14 @@ const skM=new THREE.Matrix4(),skQ=new THREE.Quaternion(),skP=new THREE.Vector3()
 function addSkids(brakeOn){
   if(car.crashT>0||car.steps%2)return;
   if(!(Math.abs(car.yaw)>0.35||(brakeOn&&car.v>5)))return;
-  const sh=Math.sin(car.h),ch=Math.cos(car.h);skQ.setFromAxisAngle(yAx,car.h);
+  const sh=Math.sin(car.h),ch=Math.cos(car.h);
+  // Mäillä jälki takarenkaan kohdalle tien pintaan ja rinteen suuntaisesti kallistettuna (car.y nollautuu fysiikassa, joten korkeus luetaan profiilista)
+  let ry=0;
+  if(HY){const hp=sample(car.s-0.34*CS);ry=hp.y;skQ.setFromEuler(_e.set(-Math.atan(hp.g)*Math.cos(car.yaw),car.h,0,'YXZ'));}
+  else skQ.setFromAxisAngle(yAx,car.h);
   for(const side of[-1,1]){
     const lx=side*0.3*CS,lz=-0.34*CS;
-    skP.set(car.x+lx*ch+lz*sh,0.036,car.z-lx*sh+lz*ch);
+    {const qx=car.x+lx*ch+lz*sh,qz=car.z-lx*sh+lz*ch;skP.set(qx,0.036+ry,qz);}
     skM.compose(skP,skQ,skS);skid.setMatrixAt(skIdx,skM);skIdx=(skIdx+1)%SKMAX;skN=Math.min(SKMAX,skN+1);
   }
   skid.count=skN;skid.instanceMatrix.needsUpdate=true;
@@ -1984,7 +2143,7 @@ for(let i=0;i<SMAX;i++){
 }
 function emitSmoke(x,z,strength){
   const p=smoke[smIdx];smIdx=(smIdx+1)%SMAX;
-  p.sp.position.set(x+(Math.random()-.5)*0.3,0.25,z+(Math.random()-.5)*0.3);
+  p.sp.position.set(x+(Math.random()-.5)*0.3,0.25+(HY?groundH(x,z):0),z+(Math.random()-.5)*0.3);
   p.vx=(Math.random()-.5)*0.8-Math.sin(car.h)*car.v*0.15;p.vz=(Math.random()-.5)*0.8-Math.cos(car.h)*car.v*0.15;p.vy=0.5+Math.random()*0.6;
   p.sp.material.color.set(THEMES[trackId].dust||'#ecebe8');
   p.life=0;p.max=0.6+Math.random()*0.5;p.s0=0.4+strength*0.25;p.s1=1.3+strength*1.0;p.a=0.2+0.2*strength;p.sp.visible=true;
@@ -2020,13 +2179,13 @@ function startRace(){
   if(typeof fxReset==='function')fxReset();
   if(!duelUseTry())return;
   if(state==='race')addStat('dist',Math.max(0,car.s-START));addStat('runs');
-  resetCar();clearSkids();clearSmoke();splits=[];rec=[];lastCode=-1;acc=0;finalTime=0;
+  runCrashed=false;resetCar();clearSkids();clearSmoke();splits=[];rec=[];lastCode=-1;acc=0;finalTime=0;
   bestGhost=best?simulate(best.inputs).frames:null;
   $('shareBox').hidden=true;
   state='count';litShown=-1;$('menu').classList.add('hide');$('laps').textContent='';
 }
 function currentCode(){const g=keyIn.gas||touchIn.gas,b=keyIn.brake||touchIn.brake;return(g?1:0)|(b?2:0);}
-const mainHooks={launch:q=>showLaunch(q),crash:()=>{setCount('ULOS!');addStat('crashes');if(fxReady)shake=1;},respawn:()=>setCount(''),checkpoint:(t,i)=>checkpoint(t,i),finish:t=>finish(t)};
+const mainHooks={launch:q=>showLaunch(q),crash:()=>{setCount('ULOS!');addStat('crashes');runCrashed=true;if(fxReady)shake=1;},respawn:()=>setCount(''),checkpoint:(t,i)=>checkpoint(t,i),finish:t=>finish(t)};
 function physics(){
   const code=currentCode();
   if(code!==lastCode){rec.push([car.steps,code]);lastCode=code;}   // tallennetaan vain painallusten muutokset
@@ -2050,6 +2209,7 @@ function finish(t){
   if(rival)showDelta(total-rival.time);else if(prev)showDelta(total-prev.total);
   const oldMedal=medalFor(prev?prev.total:null,trackId,carId);
   if(isBest){best={total,splits:splits.slice(),inputs:rec.slice(),phys:PHYS};saveBest(best);}
+  achRunDone(total,prev&&isBest?prev.total-total:0);
   const runMedal=medalFor(total,trackId,carId),newMedal=medalFor(best.total,trackId,carId);
   let mline='';
   if(newMedal&&newMedal!==oldMedal)mline=`<div class="mline">${md(newMedal)}Ansaitsit ${MEDAL_NAME[newMedal]}mitalin!</div>`;
@@ -2061,7 +2221,7 @@ function finish(t){
   celebrate(isBest||(newMedal&&newMedal!==oldMedal));setCount(isBest&&prev?'ENNÄTYS!':'MAALI!');setTimeout(()=>{if(countShown==='MAALI!'||countShown==='ENNÄTYS!')setCount('');},1800);
   $('start').textContent='Aja uudestaan';
   renderChallengeBtn();renderTracks();renderMedals();renderCars();updateBadge();showTab('aja');
-  setTimeout(()=>{if(state==='done')$('menu').classList.remove('hide');},2600);   // aikaa nähdä ilotulitus
+  setTimeout(()=>{if(state==='done')$('menu').classList.remove('hide');achCheck();},2600);   // aikaa nähdä ilotulitus
 }
 // Maalin jälkeen auto rullaa ja jarruttaa itse pysähdyksiin
 function coast(){car.v=Math.max(0,car.v-9*DT);car.yaw*=0.9;car.lat*=0.97;car.load=0;car.s=Math.min(L-1,car.s+car.v*DT);poseOnTrack(car);}
@@ -2114,9 +2274,9 @@ const ART={
 // Mitalirajat laskettiin tietokonekuskilla: pronssi = varovainen ajo, hopea = ajo pidon rajalla, kulta = lähes täydellinen ajo.
 // Taulukon luvut ovat simuloidut ajat [varovainen, pidon rajalla, paras]; ne pitää laskea uudelleen, jos fysiikka tai radat muuttuvat.
 const MEDAL_REF={
-  kaupunki:{kupla:[39.15,37.43,34.73],coupe:[38.05,36.10,34.02],urheilu:[35.85,33.88,31.85]},
-  suomi:{kupla:[43.85,40.97,38.38],coupe:[43.32,40.18,37.83],urheilu:[40.93,37.92,35.17]},
-  ruotsi:{kupla:[45.45,42.05,37.80],coupe:[45.07,41.60,37.63],urheilu:[42.58,39.28,34.98]}
+  kaupunki:{kupla:[39.54,37.83,35.10],coupe:[38.39,36.49,33.68],urheilu:[36.24,34.31,31.75]},   // vuoristoversio (v:'vuori')
+  suomi:{kupla:[44.00,41.28,38.14],coupe:[43.31,40.42,38.01],urheilu:[40.88,38.02,36.14]},   // mäkinen versio (v:'maki')
+  ruotsi:{kupla:[45.58,42.18,37.89],coupe:[45.15,41.67,37.82],urheilu:[42.66,39.34,35.08]}   // mäkinen talviversio (v:'talvi')
 };
 const MEDALS=['bronze','silver','gold'],MEDAL_NAME={bronze:'pronssi',silver:'hopea',gold:'kulta'};
 // Lähtövalojen etu (täydellinen lähtö vs. kaasu vasta vihreällä), mitattu simulaatiolla. Kulta olettaa täydellisen lähdön,
@@ -2574,8 +2734,8 @@ addEventListener('hashchange',parseChallenge);
 // ---------- Välilehdet, tilastot, haasteiden historia ja kaverit ----------
 function loadJSON(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v;}catch(e){return d;}}
 function saveJSON(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
-const stats=Object.assign({runs:0,finishes:0,crashes:0,dist:0},loadJSON('poytaralli-stats',{}));
-function addStat(k,v=1){stats[k]+=v;saveJSON('poytaralli-stats',stats);}
+const stats=Object.assign({runs:0,finishes:0,crashes:0,dist:0,clean:0,bigPb:0,night:0,streak:0,bestStreak:0,lastDay:'',bestRank:0,bestRankN:0},loadJSON('poytaralli-stats',{}));
+function addStat(k,v=1){stats[k]+=v;saveJSON('poytaralli-stats',stats);try{progPush();}catch(e){}}
 const tabBtns=[...document.querySelectorAll('.tabbar button')];
 function showTab(t){
   document.querySelectorAll('.tabbody section').forEach(s=>s.hidden=s.dataset.tab!==t);
@@ -2643,10 +2803,21 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='0.9.37';
+const APP_VERSION='0.9.47';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'29.11.2026',v:'0.9.37',items:[
+  {d:'30.11.2026',v:'0.9.47',items:[
+    'Saavutukset ja tilastot (ajot, ajetut kilometrit, puhtaat ajot, päiväputki) tallentuvat pilveen, joten ne säilyvät puhelinta vaihtaessa ja näkyvät kaikilla laitteilla, joilla on sama Google-tili',
+    'Korjattu: renkaiden jarrutusjäljet näkyvät taas oikein myös mäissä',
+    'Ruotsin talviradalla on nyt korkeuserot: keskikokoiset mäet ja kolme harjannetta. Jäätyneet järvet ovat tasaisia. Ruotsin ennätykset, mitalit ja toplista alkavat alusta, ja mitalirajat on laskettu uudelleen',
+    'Japanin vuoristotiellä on nyt korkeuserot: pitkiä nousuja ja laskuja sekä kaksi harjannetta. Japanin ennätykset, mitalit ja toplista alkavat alusta, ja mitalirajat on laskettu uudelleen',
+    'Kamera hieman matalammalta (40°), jolloin mäet erottuvat paremmin. Vauhdin kasvaessa kamera katsoo pidemmälle eteen',
+    'Korkeuserot näkyvät nyt varjostuksena: ylämäki on vaaleampi ja alamäki tummempi, harjanteen laki vaalea ja notkon pohja tumma. Jyrkkien harjanteiden eteen tuli varoituskyltti',
+    'Suomen radalla on nyt korkeuseroja: ylämäessä vauhti hiipuu, alamäessä kiihtyy, ja jyrkillä harjanteilla auto kevenee ja voi irrota hetkeksi maasta, jolloin pito heikkenee. Suomen ennätykset, mitalit ja toplista alkavat alusta, ja mitalirajat on laskettu uudelleen',
+    'Saavutukset: 23 saavutusta ajamisesta, mitaleista, kaksintaisteluista ja toplistoista. Uusi saavutus ilmoitetaan heti, ja kaikki löytyvät edistymisineen Profiilista',
+  ]},
+  {d:'29.11.2026',v:'0.9.38',items:[
+    'Profiilin mitalilaskuri laskee jokaisen mitalin erikseen: kulta sisältää myös hopean ja pronssin, joten mitaleja on yhteensä 27',
     'Toplistat: Aja-välilehdellä valitun radan ja auton parhaat ajat, valittavana kaverit, kaikki tai tämä viikko. Oma sijoitus näkyy aina. Palvelin ajaa jokaisen ajon uudelleen, joten listoille pääsevät vain aidot ajat',
     'Google-kirjautuminen: liitä Google-tili Profiilissa, niin ajot, ennätykset ja kisat säilyvät myös uudella puhelimella. Jos tilillä on jo tunnus toisella laitteella, tämän laitteen ajot siirretään sille',
     'Kisakortti kysyy nimimerkin, jos sitä ei ole, joten kaveri näkee kuka ajoi. Kaverit tunnistetaan pilvitunnuksesta, joten saman nimiset eivät sekoitu ja nimimerkin vaihto päivittyy listaan',
@@ -2733,7 +2904,9 @@ try{optFps.checked=localStorage.getItem('sladi-fps')==='1';}catch(e){}
 const syncFps=()=>{$('fps').hidden=!optFps.checked;try{localStorage.setItem('sladi-fps',optFps.checked?'1':'0');}catch(e){}};
 optFps.addEventListener('change',syncFps);syncFps();renderGfxInfo();
 function renderProfile(){
-  let medals=0,total=0;for(const tid in THEMES){if(THEMES[tid].daily)continue;for(const cid in CARS){total++;if(medalFor(bestTime(tid,cid),tid,cid))medals++;}}
+  achRender();
+  // Mitalit: kulta sisältää myös hopean ja pronssin → 3 mitalia per rata+auto
+  let medals=0,total=0;for(const tid in THEMES){if(THEMES[tid].daily)continue;for(const cid in CARS){total+=3;const m=medalFor(bestTime(tid,cid),tid,cid);medals+=m==='gold'?3:m==='silver'?2:m==='bronze'?1:0;}}
   let w=0,l=0;for(const d of loadDuels()){if(d.status!=='done')continue;const o=duelOutcome(d);if(o==='win')w++;else if(o==='lose')l++;}
   const km=stats.dist/1000;
   // Kuljettajataso mitaleista: kulta 3, hopea 2, pronssi 1 pistettä
@@ -2747,6 +2920,97 @@ function renderProfile(){
   const tids=Object.keys(THEMES).filter(t=>!THEMES[t].daily),cids=Object.keys(CARS);
   $('bests').innerHTML=`<table class="btable"><thead><tr><th>Rata</th>${cids.map(c=>`<th>${CARS[c].name}</th>`).join('')}</tr></thead><tbody>${tids.map(t=>`<tr><td>${THEMES[t].name}</td>${cids.map(c=>{const b=bestTime(t,c);return b==null?'<td class="na">–</td>':`<td>${md(medalFor(b,t,c))}${fmt(b,2)}</td>`;}).join('')}</tr>`).join('')}</tbody></table>`;
 }
+
+// ---------- Saavutukset ----------
+// Lasketaan paikallisista tiedoista (tilastot, ennätykset, kisat, toplista). Avatut tallennetaan päivämäärän kanssa.
+var runCrashed=false;
+const ACHK='sladi-ach';
+const achDone=loadJSON(ACHK,null)||{};
+const achFirst=!localStorage.getItem(ACHK);
+function achCtx(){
+  const tids=Object.keys(THEMES).filter(t=>!THEMES[t].daily),cids=Object.keys(CARS);
+  let golds=0,pts=0,combos=0,tracksDone=0,carsDone=0,trackAllGold=0;const carSet={};
+  for(const t of tids){let any=false,allG=true;for(const c of cids){const b=bestTime(t,c),m=medalFor(b,t,c);if(b!=null){any=true;carSet[c]=1;}
+    if(m)combos++;if(m==='gold')golds++;else allG=false;pts+=m==='gold'?3:m==='silver'?2:m==='bronze'?1:0;}
+    if(any)tracksDone++;if(allG)trackAllGold++;}
+  carsDone=Object.keys(carSet).length;
+  let hosted=0,wins=0;const fr={};
+  for(const d of loadDuels()){if(d.role==='host'&&d.status!=='cancelled')hosted++;if(d.status==='done'){if(duelOutcome(d)==='win')wins++;const k=d.oppId||(d.opp?'n:'+d.opp:'');if(k)fr[k]=1;}}
+  let linked=false;try{linked=isLinked();}catch(e){}
+  return{T:tids.length,C:cids.length,golds,pts,combos,tracksDone,carsDone,trackAllGold,hosted,wins,friends:Object.keys(fr).length,linked};
+}
+// [id, kuvake, nimi, kuvaus, (ctx)=>[nykyinen, tavoite]]
+const ACH=[
+  ['maali','🏁','Ensimmäinen maali','Aja ensimmäinen ajo maaliin',x=>[stats.finishes,1]],
+  ['puhdas','✨','Puhdas suoritus','Aja maaliin ilman ulosajoa',x=>[stats.clean,1]],
+  ['puhdas10','💎','Virheetön','10 ajoa maaliin ilman ulosajoa',x=>[stats.clean,10]],
+  ['ajot50','🔁','Sitkeä','Aloita 50 ajoa',x=>[stats.runs,50]],
+  ['ajot200','🎖️','Ralliveteraani','Aloita 200 ajoa',x=>[stats.runs,200]],
+  ['km25','🛣️','Maantien kuningas','Aja yhteensä 25 km',x=>[Math.floor(stats.dist/1000),25]],
+  ['ulos25','💥','Ojan tuttu','25 ulosajoa',x=>[stats.crashes,25]],
+  ['harppaus','🚀','Iso harppaus','Paranna ennätystä yli sekunnilla kerralla',x=>[stats.bigPb,1]],
+  ['putki3','📅','Joka päivä radalla','Aja maaliin 3 päivänä peräkkäin',x=>[stats.bestStreak,3]],
+  ['yo','🌙','Yöajaja','Aja maaliin keskiyön ja kello 5 välillä',x=>[stats.night,1]],
+  ['radat','🗺️','Maailmanmatkaaja','Aja maaliin jokaisella radalla',x=>[x.tracksDone,x.T]],
+  ['autot','🚗','Autonvaihtaja','Aja maaliin jokaisella autolla',x=>[x.carsDone,x.C]],
+  ['kulta1','🥇','Ensimmäinen kulta','Ansaitse kultamitali',x=>[x.golds,1]],
+  ['keraily','🏅','Mitalikeräilijä','Mitali jokaisella radalla ja autolla',x=>[x.combos,x.T*x.C]],
+  ['radanherra','👑','Radan herra','Kulta kaikilla autoilla samalla radalla',x=>[x.trackAllGold,1]],
+  ['taydellinen','🏆','Täydellinen','Kaikki mitalit, '+'27/27',x=>[x.pts,x.T*x.C*3]],
+  ['haaste','⚔️','Haaste heitetty','Lähetä kaverille kaksintaistelu',x=>[x.hosted,1]],
+  ['voitto','🤝','Ensimmäinen voitto','Voita kaksintaistelu',x=>[x.wins,1]],
+  ['voitot10','🔥','Kisakuningas','Voita 10 kaksintaistelua',x=>[x.wins,10]],
+  ['kaverit3','👥','Seuraelämää','Kisaa kolmen eri kaverin kanssa',x=>[x.friends,3]],
+  ['top3','📈','Palkintopallilla','Toplistan top 3 (vähintään 5 kuljettajaa)',x=>[stats.bestRank&&stats.bestRank<=3?1:0,1]],
+  ['ykkonen','⭐','Ykkönen','Toplistan 1. sija (vähintään 5 kuljettajaa)',x=>[stats.bestRank===1?1:0,1]],
+  ['google','🔒','Tallessa','Liitä Google-tili Profiilissa',x=>[x.linked?1:0,1]],
+];
+const ACH_TOTAL_TXT=()=>{const x=achCtx();return x.T*x.C*3;};
+ACH.find(a=>a[0]==='taydellinen')[3]='Kaikki '+ACH_TOTAL_TXT()+' mitalia';
+function achRunDone(total,gain){
+  if(!runCrashed)addStat('clean');
+  if(gain>=1)addStat('bigPb');
+  const h=new Date().getHours();if(h<5)addStat('night');
+  const day=d=>{const z=new Date(d);return z.getFullYear()+'-'+(z.getMonth()+1)+'-'+z.getDate();};
+  const today=day(Date.now()),yest=day(Date.now()-864e5);
+  if(stats.lastDay!==today){stats.streak=stats.lastDay===yest?stats.streak+1:1;stats.lastDay=today;stats.bestStreak=Math.max(stats.bestStreak,stats.streak);saveJSON('poytaralli-stats',stats);}
+}
+const achQ=[];let achShowing=false;
+function achCheck(silent){
+  let x;try{x=achCtx();}catch(e){return;}
+  const fresh=[];
+  for(const a of ACH){if(achDone[a[0]])continue;const[c,g]=a[4](x);if(g>0&&c>=g){achDone[a[0]]=Date.now();fresh.push(a);}}
+  if(!fresh.length&&!achFirst)return;
+  saveJSON(ACHK,achDone);try{progPush();}catch(e){}
+  if(silent){if(fresh.length)achQ.push(['🏆',fresh.length+(fresh.length===1?' saavutus avattu':' saavutusta avattu'),'Katso Profiilista']);}
+  else for(const a of fresh)achQ.push([a[1],a[2],a[3]]);
+  achNext();
+  if(document.querySelector('[data-tab=profiili]:not([hidden])'))achRender();
+}
+function achNext(){
+  if(achShowing||!achQ.length)return;
+  if(state==='race'||state==='count'){setTimeout(achNext,1500);return;}
+  const [ic,nm,ds]=achQ.shift(),el=$('toast');achShowing=true;
+  el.innerHTML=`<span class="achic">${ic}</span><span><b>${esc(nm)}</b><small>${esc(ds)}</small></span><em>Saavutus</em>`;
+  el.className='toast show ach';el.dataset.id='';buzz([30,40,30]);
+  clearTimeout(el._t);el._t=setTimeout(()=>{el.classList.remove('show');setTimeout(()=>{achShowing=false;achNext();},400);},3800);
+}
+let achAll=false;
+function achRender(){
+  const el=$('ach');if(!el)return;let x;try{x=achCtx();}catch(e){return;}
+  const items=ACH.map((a,i)=>{const[c,g]=a[4](x);return{a,i,c:Math.min(c,g),g,done:!!achDone[a[0]]};});
+  const n=items.filter(o=>o.done).length;$('achCount').textContent=n+'/'+ACH.length;
+  // Avatut ensin, sitten lähimpänä valmistumista olevat
+  const order=items.slice().sort((p,q)=>(q.done-p.done)||(q.done?achDone[q.a[0]]-achDone[p.a[0]]:(q.c/q.g)-(p.c/p.g))||p.i-q.i);
+  const show=achAll?order:order.slice(0,6);
+  el.innerHTML=show.map(o=>{const[id,ic,nm,ds]=o.a;
+    const right=o.done?'<span class="achok">✓</span>':o.g>1?`<span class="achp">${o.c}/${o.g}</span>`:'';
+    const bar=!o.done&&o.g>1?`<i class="achbar"><b style="width:${Math.round(o.c/o.g*100)}%"></b></i>`:'';
+    return`<div class="achr${o.done?' on':''}"><span class="achic">${ic}</span><span class="achtx"><b>${esc(nm)}</b><small>${esc(ds)}</small>${bar}</span>${right}</div>`;}).join('')
+    +(ACH.length>6?`<button class="achmore" type="button">${achAll?'Näytä vähemmän':'Näytä kaikki ('+ACH.length+')'}</button>`:'');
+}
+$('ach').addEventListener('click',e=>{if(e.target.closest('.achmore')){achAll=!achAll;achRender();}});
+setTimeout(()=>achCheck(true),1200);
 
 // ---------- Pilvitallennus (Supabase) ----------
 // Pelaaja saa nimettömän tunnuksen huomaamatta. Jokainen maaliin ajettu ajo tallennetaan pilveen, ja tietokanta pitää
@@ -2808,11 +3072,33 @@ async function cloudInit(){
     if(!session){const{data,error}=await cloud.sb.auth.signInAnonymously();if(error)throw error;session=data.session;}
     cloud.user=session.user;cloud.status='on';cloud.err='';
     await cloudAfterLogin();renderCloud();
-    cloudPushNick();await cloudSyncBests();await cloudFlush();cloudPollDuels();cloudFriendNicks();lbLoad();
+    cloudPushNick();await cloudSyncBests();await cloudFlush();cloudPollDuels();cloudFriendNicks();lbLoad();progSync().catch(()=>{});
   }catch(e){cloud.status=cloud.user?'offline':'error';cloud.err=String(e&&e.message||e);}
   renderCloud();
 }
-addEventListener('online',()=>{if(cloud.user)cloudFlush();else cloudInit();});
+
+// ---------- Saavutukset ja laskurit pilveen ----------
+// Pilvi yhdistää tiedot: laskureista suurempi arvo, saavutuksista kaikki (aikaisin avausaika), päiväputkesta uusin.
+// Näin saavutukset ja tilastot säilyvät puhelinta vaihtaessa ja näkyvät kaikilla laitteilla, joilla on sama tili.
+let progT=0,progBusy=false;
+function progPush(){clearTimeout(progT);progT=setTimeout(()=>progSync().catch(()=>{}),4000);}
+async function progSync(){
+  if(!cloud.sb||!cloud.user||progBusy)return;progBusy=true;
+  try{
+    const day=x=>{if(!x)return 0;const p=String(x).split('-').map(Number);return(p[0]||0)*10000+(p[1]||0)*100+(p[2]||0);};
+    const{data,error:e1}=await cloud.sb.from('progress').select('stats,ach').maybeSingle();if(e1)throw e1;
+    if(data&&data.stats&&day(data.stats.lastDay)>day(stats.lastDay)){stats.lastDay=data.stats.lastDay;stats.streak=+data.stats.streak||0;}
+    const{data:m,error}=await cloud.sb.rpc('sladi_progress_put',{p_stats:stats,p_ach:achDone});if(error)throw error;
+    let ch=false;
+    for(const k in stats){const v=m.stats&&m.stats[k];if(v!=null&&typeof v===typeof stats[k]&&v!==stats[k]){stats[k]=v;ch=true;}}
+    if(ch)saveJSON('poytaralli-stats',stats);
+    let ach=false;const known=new Set(ACH.map(a=>a[0]));
+    for(const k in (m.ach||{})){if(!known.has(k))continue;const t=+m.ach[k];if(!achDone[k]||t<achDone[k]){achDone[k]=t;ach=true;}}
+    if(ach)saveJSON(ACHK,achDone);
+    if(ch||ach){achCheck(true);if(document.querySelector('[data-tab=profiili]:not([hidden])'))renderProfile();}
+  }finally{progBusy=false;}
+}
+addEventListener('online',()=>{if(cloud.user){cloudFlush();progSync().catch(()=>{});}else cloudInit();});
 // ---------- Google-tili ----------
 // Liittäminen pitää saman tunnuksen, joten kaikki säilyy. Jos Google-tilillä on jo oma tunnus (toinen puhelin), kirjaudutaan siihen,
 // ja tämän laitteen nimettömän tunnuksen tiedot siirretään sille kertakäyttöisellä lipulla.
@@ -2894,6 +3180,7 @@ function lbRender(rows,key){
   if(rows===undefined){el.innerHTML='<div class="empty">Toplistaa ei saatu ladattua. Yritetään myöhemmin uudestaan.</div>';return;}
   if(!rows.length){el.innerHTML=`<div class="empty">${lbScope==='friends'?'Ei vielä aikoja kavereilta tällä radalla ja autolla. Haasta kaveri kaksintaisteluun!':lbScope==='week'?'Tällä viikolla ei ole vielä aikoja. Aja ensimmäisenä!':'Ei vielä aikoja. Aja ensimmäisenä!'}</div>`;return;}
   const tot=rows[0].total;let prev=0,html='';
+  if(key&&key.endsWith('|all')){const me=rows.find(r=>r.is_me);if(me&&tot>=5&&(!stats.bestRank||me.rank<stats.bestRank)){stats.bestRank=me.rank;stats.bestRankN=tot;saveJSON('poytaralli-stats',stats);achCheck();}}
   for(const r of rows){
     if(r.rank>prev+1)html+='<div class="lbgap">⋯</div>';prev=r.rank;
     const m=medalFor(r.time_ms/1000,trackId,carId);
@@ -3012,19 +3299,21 @@ if(isIOS&&!standalone&&!fsSupported){try{if(!localStorage.getItem('sladi-ios-tip
 $('iosTipX').addEventListener('click',()=>{$('iosTip').hidden=true;try{localStorage.setItem('sladi-ios-tip','1');}catch(e){}});
 
 // ---------- Kamera: takaa yläviistosta, kääntyy tien mukana ----------
-const EL=THREE.MathUtils.degToRad(47),VIEW_HALF=5.4,AHEAD=7.5;
+const EL=THREE.MathUtils.degToRad(40),VIEW_HALF=5.4,AHEAD=7.5,AHEAD_V=3;   // AHEAD_V: täydessä vauhdissa kamera katsoo näin paljon pidemmälle
+var camAhead=7.5;
 let camD=25,camYaw=0;const camF=new THREE.Vector3(),_fw=new THREE.Vector3();
 const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
 function chaseCam(dt,snap){
   // Kamera seuraa tien suuntaa hieman edempää, ei auton sladikulmaa, jotta kuva pysyy rauhallisena
   if(car.crashT===0){const p=sample(car.s+3);const want=Math.atan2(p.tx,p.tz);camYaw=snap?want:camYaw+wrapA(want-camYaw)*Math.min(1,dt*3.2);}
   const k=snap?1:Math.min(1,dt*(car.crashT>0?2.5:9));
-  camF.x+=(car.x-camF.x)*k;camF.z+=(car.z-camF.z)*k;
+  camF.x+=(car.x-camF.x)*k;camF.z+=(car.z-camF.z)*k;camF.y+=((HY?car.y-(hopY||0):0)-camF.y)*(snap?1:Math.min(1,dt*5));
   _fw.set(Math.sin(camYaw),0,Math.cos(camYaw));
-  camera.position.set(camF.x-_fw.x*camD*Math.cos(EL),camD*Math.sin(EL),camF.z-_fw.z*camD*Math.cos(EL));
-  target.set(camF.x+_fw.x*AHEAD,0,camF.z+_fw.z*AHEAD);
+  camera.position.set(camF.x-_fw.x*camD*Math.cos(EL),camF.y+camD*Math.sin(EL),camF.z-_fw.z*camD*Math.cos(EL));
+  const aw=AHEAD+AHEAD_V*((state==='race'||state==='done')&&car.crashT===0?Math.min(1,car.v/11):0);camAhead=snap?aw:camAhead+(aw-camAhead)*Math.min(1,dt*1.5);
+  target.set(camF.x+_fw.x*camAhead,camF.y,camF.z+_fw.z*camAhead);
   camera.lookAt(target);camShake();
-  sun.position.set(camF.x-14,26,camF.z+12);sun.target.position.set(camF.x+_fw.x*15,0,camF.z+_fw.z*15);
+  sun.position.set(camF.x-14,26+camF.y,camF.z+12);sun.target.position.set(camF.x+_fw.x*15,camF.y,camF.z+_fw.z*15);
 }
 let rotDismissed2=false;
 $('rotOk').addEventListener('click',()=>{rotDismissed2=true;$('rotate').style.display='none';});
@@ -3047,9 +3336,9 @@ let last=performance.now();
 const btnGas=$('btnGas'),btnBrake=$('btnBrake'),gripBar=$('gripBar'),pfill=$('pfill'),pcar=$('pcar'),spdEl=$('spd');
 const GSEG=12;$('gripSegs').innerHTML='<i></i>'.repeat(GSEG);const gsegs=[...$('gripSegs').children];let lastSeg=-1,lastSpd=-1,lastOver=null;
 // Haamu: kuvaruutu k vastaa tilaa askeleen k+1 jälkeen
-function placeGhost(mesh,fr){const n=fr.length/3,f=Math.max(0,car.steps+PRE-1);if(f<0||f>=n){mesh.visible=false;return;}mesh.position.set(fr[f*3],0.01,fr[f*3+1]);mesh.rotation.y=fr[f*3+2];mesh.visible=true;}
+function placeGhost(mesh,fr){const n=fr.length/3,f=Math.max(0,car.steps+PRE-1);if(f<0||f>=n){mesh.visible=false;return;}mesh.position.set(fr[f*3],0.01+groundH(fr[f*3],fr[f*3+1]),fr[f*3+1]);mesh.rotation.y=fr[f*3+2];mesh.visible=true;}
 // Koriliike (vain ulkoasu): jousi-vaimennin kallistukselle ja nyökkäykselle. Ei vaikuta fysiikkaan eikä aikoihin.
-const body={r:0,rv:0,p:0,pv:0,a:0,lastV:0};
+const body={r:0,rv:0,p:0,pv:0,a:0,lastV:0};var hopY=0;   // var: kamera lukee tätä jo ennen tätä riviä
 function updateBody(dt){
   if(carMesh&&carMesh.userData.spin){
     const live=(state==='race'||state==='done')&&car.crashT<=0,ud=carMesh.userData;
@@ -3072,9 +3361,17 @@ function updateBody(dt){
   }
 }
 function updateVisuals(){
+  // Korkeus: tieltä profiilista, ulosajossa maastosta. Harjanteella auto pomppaa hieman ilmaan.
+  let cy=0,pitch=0;
+  if(HY){
+    if(car.crashT>0)cy=groundH(car.x,car.z);else{const hp=sample(car.s);cy=hp.y;pitch=-Math.atan(hp.g)*Math.cos(car.yaw);}
+    const hopT=(state==='race'||state==='done')&&car.crashT===0?Math.max(0,0.55-car.gf)*0.45:0;
+    hopY+=(hopT-hopY)*(hopT>hopY?0.35:0.12);cy+=hopY;
+  }
+  car.y=cy;
   carMesh.position.set(car.x,car.y,car.z);
   carMesh.rotation.order='YXZ';
-  carMesh.rotation.set(body.p,car.h,body.r);
+  carMesh.rotation.set(body.p+pitch,car.h,body.r);
   carMesh.visible=!(car.blink>0&&Math.floor(car.blink/6)%2===1);
   const ld=state==='race'?car.load:0;
   // Pito palkkeina: vihreä, keltainen pidon rajalla, punainen vilkkuu kun auto luistaa
