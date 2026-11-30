@@ -229,6 +229,8 @@ details.fr>summary::after{content:'›';flex:none;font-size:20px;color:#5a606b;t
 .opts .nick input{font:16px Rubik,sans-serif;padding:8px 11px;border:1px solid rgba(255,255,255,.2);border-radius:10px;width:11em;background:rgba(255,255,255,.07);color:#fff}
 .link{background:none;border:0;color:#ff9d8f;text-decoration:underline;font:inherit;cursor:pointer;padding:8px 0;min-height:40px;align-self:flex-start;font-size:14px}
 .res{text-align:center;margin:0 0 14px}
+.rnick{margin:12px 0 2px;padding:10px 12px;border-radius:14px;background:rgba(255,210,63,.08);border:1px solid rgba(255,210,63,.3)}.rnick small{display:block;font-size:12.5px;color:#e8d9a6;margin-bottom:8px}
+.rnick span{display:flex;gap:8px}.rnick input{flex:1;min-width:0;padding:9px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:#12151b;color:#fff;font:inherit;font-size:15px}.rnick button{padding:9px 14px;border-radius:10px;border:0;background:#ffd23f;color:#0f1115;font:inherit;font-weight:800}
 .res .rt{font-size:46px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.05;color:#fff}
 .res .rl{font-weight:700;color:#ffd23f;margin:4px 0 10px;font-size:15px}
 .res ol{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
@@ -2392,7 +2394,7 @@ function finish(t){
   const rows=splits.map((t,i)=>`<li>${(i+1)*25} %<span>${fmt(t)}</span></li>`).join('')+`<li>Maali<span>${fmt(total)}</span></li>`;
   let vs='';
   if(rival){const d=total-rival.time,nm=esc(rival.name);vs=d<0?`<div class="vs win">Voitit haastajan ${nm} ${sfmt(d).slice(1)} s!</div>`:`<div class="vs lose">${nm} oli ${sfmt(d).slice(1)} s nopeampi. Yritä uudestaan!</div>`;}
-  $('result').innerHTML=`<div class="res"><div class="rt">${fmt(total)}</div>${vs}<div class="rl">${isBest?(prev?'Uusi ennätys! '+sfmt(total-prev.total):'Ensimmäinen ennätys!'):'Ennätys '+fmt(best.total)+' ('+sfmt(total-best.total)+')'}</div>${mline}<ol>${rows}</ol></div>`;
+  $('result').innerHTML=`<div class="res"><div class="rt">${fmt(total)}</div>${vs}<div class="rl">${isBest?(prev?'Uusi ennätys! '+sfmt(total-prev.total):'Ensimmäinen ennätys!'):'Ennätys '+fmt(best.total)+' ('+sfmt(total-best.total)+')'}</div>${mline}<ol>${rows}</ol>${nick.value.trim()?'':'<div class="rnick"><small>Anna nimimerkki, niin aikasi näkyvät muille toplistalla</small><span><input id="rNick" maxlength="16" placeholder="Nimimerkki" autocomplete="nickname"><button type="button" id="rNickOk">Tallenna</button></span></div>'}</div>`;
   celebrate(isBest||(newMedal&&newMedal!==oldMedal));setCount(isBest&&prev?'ENNÄTYS!':'MAALI!');setTimeout(()=>{if(countShown==='MAALI!'||countShown==='ENNÄTYS!')setCount('');},1800);
   $('start').textContent='Aja uudestaan';
   renderChallengeBtn();renderTracks();renderMedals();renderCars();updateBadge();showTab('aja');
@@ -3043,10 +3045,11 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='0.9.65';
+const APP_VERSION='0.9.66';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'30.11.2026',v:'0.9.65',items:[
+  {d:'30.11.2026',v:'0.9.66',items:[
+    'Toplistoilla näkyvät vain pelaajat, joilla on nimimerkki. Jos nimimerkkiä ei ole, peli pyytää sitä maaliin tulon jälkeen',
     'Korjattu: Harjun sateen ääni ei enää soi valikossa musiikin päällä',
     'Vanhentuneet ja perutut kisat voi tyhjentää Haasteista. Kaverilistassa lukee nyt oikein "1 kisa", ja tuloksen yllä lukee johdat, häviöt tai tasan',
     'Erikoiskokeiden painikkeet vaihtuvat heti maan mukana, kun karusellia vieritetään',
@@ -3301,6 +3304,14 @@ async function cloudFlush(){
   if(cloud.status==='on'&&loadJSON(RUNQ,[]).length)setTimeout(cloudFlush,300);
 }
 let nickT=0;
+// Maalin jälkeinen nimimerkkikysely (vain jos nimimerkkiä ei vielä ole)
+$('result').addEventListener('click',e=>{
+  if(e.target.id!=='rNickOk')return;const inp=$('rNick'),v=inp&&inp.value.trim().slice(0,16);if(!v){inp&&inp.focus();return;}
+  nick.value=v;nick.dispatchEvent(new Event('input'));
+  const box=e.target.closest('.rnick');if(box)box.innerHTML=`<small>Nimimerkki tallennettu: <b>${esc(v)}</b></small>`;
+  setTimeout(()=>{try{lbLoad(true);}catch(err){}},1500);
+});
+$('result').addEventListener('keydown',e=>{if(e.target.id==='rNick'&&e.key==='Enter'){e.preventDefault();$('rNickOk').click();}});
 function cloudPushNick(){clearTimeout(nickT);nickT=setTimeout(async()=>{if(!cloud.user)return;const n=nick.value.trim().slice(0,16)||null;
   try{const{error}=await cloud.sb.from('profiles').update({nick:n,updated_at:new Date().toISOString()}).eq('id',cloud.user.id);if(error)throw error;}catch(e){}},800);}
 nick.addEventListener('input',cloudPushNick);
