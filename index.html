@@ -3110,10 +3110,11 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='0.9.74';
+const APP_VERSION='0.9.75';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'1.12.2026',v:'0.9.74',items:[
+  {d:'1.12.2026',v:'0.9.75',items:[
+    'Korjattu kuvan nykiminen 90/120 Hz -näytöillä: 60 kuvan/s rajoitin ei enää piirrä myöhästyneitä kuvia kahta peräkkäin, joten kuvataajuus pysyy tasaisena eikä hypi 60–80 välillä',
     'Ultra-grafiikkaan valon hehku: aurinko lumella, katulamput ja jarruvalot hehkuvat. Jarruvalot syttyvät nyt jarruttaessa kaikilla grafiikka-asetuksilla, ja Harjun katulamput palavat',
     'Uusi Ultra-grafiikka tehokkaille puhelimille: jokaisella maalla on oma värisävynsä (Japanin syksyn lämmin oranssi, Suomen kesäillan kulta, Ruotsin kylmä sini), ja yleisö-EK:illa sään mukainen sävy. Automaattinen grafiikka kokeilee Ultraa itse, kun peli pyörii sulavasti',
     'Kamera matalammalta (36°): mäet ja maisema erottuvat paremmin',
@@ -3908,11 +3909,13 @@ fxReady=true;
 let audT=0;
 // Ruudunpäivitys enintään 60 kuvaa/s: fysiikka päivittyy 60 kertaa sekunnissa, joten tiheämpi piirto ei näyttäisi
 // sulavammalta mutta kuumentaisi puhelinta ja kuluttaisi akkua. 90/120 Hz -näytöillä osa kuvista jätetään piirtämättä.
-const FRAME_MS=1000/60;let nextDraw=0;
+// Kahden piirron väli on aina vähintään ~12,7 ms. Myöhästynyttä kuvaa ei kirita kiinni piirtämällä seuraavat
+// kaksi heti peräkkäin (se näkyi 120 Hz -näytöllä 60–80 kuvaa/s hyppimisenä ja nykimisenä), vaan tahti jatkuu tasaisena.
+const FRAME_MS=1000/60;let lastDraw=-1e9;
 function frame(now){
   requestAnimationFrame(frame);
-  if(now<nextDraw-2)return;
-  nextDraw=now-nextDraw>100?now+FRAME_MS:nextDraw+FRAME_MS;
+  if(now-lastDraw<FRAME_MS-4)return;
+  lastDraw=now;
   const rawDt=(now-last)/1000,dt=Math.min(0.1,rawDt);last=now;measureFps(rawDt);
   if(optFps.checked)$('fps').textContent=Math.round(fpsShown)+' fps · '+GFX[gfxLevel].name;
   if(state==='race'||state==='count'){acc+=dt;while(acc>=DT&&(state==='race'||state==='count')){physics();acc-=DT;if(state==='count'&&car.steps>=0)goGreen();}}
