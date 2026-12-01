@@ -190,6 +190,10 @@ details.fr>summary::after{content:'›';flex:none;font-size:20px;color:#5a606b;t
 .medals .got{color:#fff;font-weight:700}
 .md{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
 .md.bronze{background:#c98a4b}.md.silver{background:#cfd5dd}.md.gold{background:#f2c230;box-shadow:inset 0 -2px 0 rgba(0,0,0,.2),0 0 6px rgba(242,194,48,.6)}
+.near{display:flex;align-items:center;gap:8px;justify-content:center;margin:4px auto 8px;padding:7px 12px;border-radius:12px;background:rgba(255,210,63,.13);border:1px solid rgba(255,210,63,.45);color:#ffd23f;font-size:14px;animation:nearIn .5s ease-out}
+.near b{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#1b140e;background:#ffd23f;border-radius:999px;padding:2px 8px}.near span{font-weight:700;color:#fff}
+@keyframes nearIn{0%{transform:scale(.85);opacity:0}60%{transform:scale(1.04);opacity:1}100%{transform:scale(1)}}
+.mline .tight{font-size:12px;color:#ffd23f;font-weight:600}
 .mline{font-size:14px;font-weight:700;color:#fff;margin:0 0 8px}.mline.q{color:#a9b0bc;font-weight:500}
 .ccard{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:8px 9px;border-radius:14px;border:2px solid rgba(255,255,255,.12);background:#191c23;color:#fff;cursor:pointer;font:inherit;text-align:left;min-height:52px;min-width:0;overflow:hidden}
 .ccard i{flex:none;width:26px;height:8px;border-radius:4px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
@@ -378,6 +382,8 @@ button.li{cursor:pointer}button.li:focus-visible{outline:3px solid #ffd23f;outli
 .li .r{text-align:right;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .li .r small{display:block;font-size:11.5px;color:#a9b0bc}
 .win{color:#7dff8a}.lose{color:#ff8a7a}.open{color:#ffd23f}
+.invite{margin:0 0 14px}.invite #inviteBtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%}.invite #inviteBtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.invite .share{margin-top:10px}
+.frm{display:block;margin:8px 0 2px auto;font-size:12px;color:#ff8a7d;background:none;border:0;padding:4px 0;cursor:pointer}
 .empty{padding:16px 12px;border:1px dashed rgba(255,255,255,.18);border-radius:12px;color:#9aa1ad;font-size:13px;text-align:center;line-height:1.45}
 .score{font-size:18px;font-weight:800}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
@@ -536,10 +542,12 @@ button.li{cursor:pointer}button.li:focus-visible{outline:3px solid #ffd23f;outli
       </section>
       <section data-tab="kaverit" role="tabpanel" aria-label="Kaverit" hidden>
         <header class="phead"><h2 class="th">Kaverit</h2></header>
+        <div class="invite"><button id="inviteBtn" class="sec hot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5M19 8v6M16 11h6"/></svg><span>Kutsu kaveri</span></button>
+          <div id="inviteBox" class="share" hidden><div class="row"><input id="inviteLink" readonly aria-label="Kaverikutsun linkki"><button id="inviteCopy" class="sec small">Kopioi</button></div><p id="inviteMsg"></p></div></div>
         <div class="fsum" id="friendSum"></div>
         <div class="lbl"><span>Keskinäiset tilastot</span></div>
         <div id="friendList" class="group"></div>
-        <p class="note">Kaverit tulevat listalle kaksintaisteluista. Kun Google-tili on liitetty, lista ja kisahistoria säilyvät myös uudella puhelimella.</p>
+        <p class="note">Kaveri tulee listalle, kun hän avaa kutsulinkkisi tai kun ajatte kaksintaistelun. Kaverit näkyvät myös toplistan Kaverit-näkymässä. Kun Google-tili on liitetty, lista ja kisahistoria säilyvät myös uudella puhelimella.</p>
       </section>
       <section data-tab="profiili" role="tabpanel" aria-label="Profiili" hidden>
         <header class="phead"><h2 class="th">Profiili</h2></header>
@@ -749,7 +757,8 @@ function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;
 // Jokainen rata = oma siemen (sama rata kaikille pelaajille) + teema, joka määrää maiseman ja värit.
 const THEMES={
   // Japani: kapea asfalttinen vuoristotie (sisäinen tunniste pysyy 'kaupunki', jotta ennätykset ja linkit säilyvät)
-  kaupunki:{name:'Japani',surface:'Asfaltti',seed:42,sky:'#d7e3e2',grass:'#5f8c47',speck:['rgba(30,60,25,.18)','rgba(170,200,120,.14)'],sun:0xffe6c4,hemiSky:0xf4f1ea,hemiGround:0x55603f,fog:[50,100],
+  kaupunki:{name:'Japani',surface:'Asfaltti',seed:42,sky:'#efc7a2',grass:'#5f8c47',speck:['rgba(30,60,25,.18)','rgba(170,200,120,.14)'],sun:0xffa060,sunI:2.3,sunDir:[-26,13,4],hemiSky:0xf7d6bd,hemiGround:0x5a4836,hemiI:1.0,fog:[50,100],   // syysilta: matala oranssi aurinko ja pitkät varjot
+    
     road:'#45484f',roadNoise:0.03,roadTex:'asphalt',shoulderA:'#9d9d97',shoulderB:'#9d9d97',side:null,center:'#f2f2ee',edge:'#f2f2ee',gate:['#d6452b','#d6452b'],gateStyle:'jp',labels:['スタート','ゴール'],scenery:'japan',v:'vuori',
     // Vuoristotie: isommat ja pidemmät nousut ja laskut, vain pari harjannetta
     hills:{knot:36,amp:3.0,bumps:2,bh:0.45,bw:9}},
@@ -759,7 +768,8 @@ const THEMES={
     // Korkeuserot: loivat mäet (solmuväli, korkeus) ja jyrkät harjanteet, joiden päällä auto kevenee
     hills:{knot:30,amp:2.0,bumps:5,bh:0.55,bw:9}},
   // Lumirata: heikompi pito, pidemmät sladit
-  ruotsi:{name:'Ruotsi',surface:'Lumi',seed:314,sky:'#dde6ee',grass:'#f2f5f8',speck:['rgba(140,160,190,.16)','rgba(255,255,255,.6)'],sun:0xfff0dc,sunI:2.1,hemiSky:0xe4ecff,hemiGround:0xaab6c6,fog:[45,100],
+  ruotsi:{name:'Ruotsi',surface:'Lumi',seed:314,sky:'#c3d0e6',grass:'#f2f5f8',speck:['rgba(140,160,190,.16)','rgba(255,255,255,.6)'],sun:0xffcdb4,sunI:1.9,sunDir:[20,12,-8],hemiSky:0xc6d4f2,hemiGround:0x95a6c4,hemiI:1.05,fog:[45,100],   // sininen talviaamu: matala vaaleanpunainen aurinko
+    
     road:'#a9b3be',roadTex:'snow',shoulderA:'#eef2f5',shoulderB:'#eef2f5',side:null,center:null,edge:null,gate:['#1d5fa8','#1d5fa8'],gateStyle:'se',labels:['START','MÅL'],scenery:'sweden',grip:0.72,snow:true,dust:'#f4f6f8',skid:'#7c8792',v:'talvi',
     // Talvitie: keskikokoiset mäet ja kolme harjannetta. Lumella kevenevä auto karkaa helposti
     hills:{knot:32,amp:2.2,bumps:3,bh:0.5,bw:9}}
@@ -770,28 +780,29 @@ const THEMES={
 const COUNTRIES=['kaupunki','suomi','ruotsi'];
 // Ultra-grafiikan värisävytys maittain: gain = valojen sävy, lift = varjojen sävy, sat = värikylläisyys, con = kontrasti
 const GRADE={
-  kaupunki:{gain:[1.045,1.0,0.935],lift:[0.018,0.006,0.0],sat:1.12,con:1.06,gamma:1.0,exp:1.0,vig:0.3},      // syksyn lämmin oranssi
+  kaupunki:{gain:[1.06,0.99,0.9],lift:[0.02,0.004,0.0],sat:1.1,con:1.07,gamma:1.0,exp:1.0,vig:0.34,bloom:0.45,thr:1.3},      // syysillan oranssi
   suomi:{gain:[1.055,1.015,0.91],lift:[0.012,0.008,0.0],sat:1.08,con:1.06,gamma:1.02,exp:1.02,vig:0.3},           // kesäillan kultainen valo
-  ruotsi:{gain:[0.93,1.0,1.1],lift:[0.0,0.01,0.03],sat:1.04,con:1.09,gamma:1.0,exp:1.04,vig:0.26,bloom:0.22,thr:1.9},            // kirkas kylmä sini
-  kaupunkiyek:{gain:[0.98,1.0,1.02],lift:[0.03,0.035,0.04],sat:0.86,con:0.97,gamma:1.03,exp:1.0,vig:0.36},     // sumu: vaimea ja pehmeä
-  suomiyek:{gain:[0.95,0.99,1.06],lift:[0.01,0.015,0.025],sat:0.88,con:1.05,gamma:0.98,exp:0.98,vig:0.38,bloom:0.6,thr:1.1},     // sade: viileä ja harmaa
-  ruotsiyek:{gain:[0.93,1.0,1.1],lift:[0.0,0.01,0.03],sat:1.06,con:1.09,gamma:1.0,exp:1.04,vig:0.26,bloom:0.22,thr:1.9}
+  ruotsi:{gain:[0.97,0.98,1.07],lift:[0.005,0.012,0.04],sat:1.05,con:1.08,gamma:1.0,exp:1.04,vig:0.28,bloom:0.25,thr:1.8},            // sininen aamu, vaaleanpunainen valo
+  kaupunkiyek:{gain:[1.0,0.99,1.0],lift:[0.02,0.025,0.04],sat:0.92,con:1.0,gamma:1.03,exp:1.08,vig:0.4,bloom:0.75,thr:0.9},     // sumuinen ilta
+  suomiyek:{gain:[0.97,0.99,1.05],lift:[0.01,0.015,0.03],sat:0.92,con:1.05,gamma:1.0,exp:1.08,vig:0.4,bloom:0.75,thr:0.9},     // sateinen ilta
+  ruotsiyek:{gain:[0.95,1.0,1.08],lift:[0.0,0.01,0.04],sat:1.04,con:1.08,gamma:1.0,exp:1.06,vig:0.38,bloom:0.6,thr:1.2}
 };
 for(const c of COUNTRIES){THEMES[c].country=c;THEMES[c].ek='EK1';THEMES[c].ekName={kaupunki:'Momiji-tōge',suomi:'Ouninpohja',ruotsi:'Vargåsen'}[c];}
 const SS_DEF={
   // Japanin yleisö-EK sumuisella vuorella: näkyvyys rajoittuu, mutkat paljastuvat vasta lähellä
   kaupunki:{id:'kaupunkiyek',seed:4202,col:'#d6452b',col2:'#ffffff',text:'スーパーSS',ads:[['SLADI','#ffd23f','#1b140e'],['スーパーSS','#d6452b','#ffffff'],['ラリー','#ffffff','#d6452b'],['JAPAN','#1b1d22','#ffffff'],['SLADI','#1b1d22','#ffd23f']],hills:{knot:26,amp:1.6,bumps:1,bh:0.5,bw:8},
-    extra:{name:'Japani Kirigamine',ekName:'Kirigamine',len:220,v:'2',fog:[19,46],sky:'#c9d1d3',sunI:1.6,hemiSky:0xe6ebee}},
+    extra:{name:'Japani Kirigamine',ekName:'Kirigamine',len:220,v:'2',fog:[19,46],sky:'#4b5465',sunI:0.45,sun:0x9fb0c8,sunDir:[-10,22,14],hemiSky:0x7c889c,hemiGround:0x2e3328,hemiI:0.75,night:'#ffc27a'}},   // sumuinen ilta, lämpimät valot
   // Harju: Jyväskylän tyylinen yleisö-EK. Alkuosa kaupungin kaduilla (asfaltti), loppu puiston hiekalla ja jyrkkä nousu harjulle
   suomi:{id:'suomiyek',seed:2301,col:'#1f5fbf',col2:'#ffffff',text:'YLEISÖ-EK',ads:[['SLADI','#ffd23f','#1b140e'],['HARJU','#1f5fbf','#ffffff'],['AJA!','#d63a2f','#ffffff'],['SUOMI','#ffffff','#1f5fbf'],['SLADI','#1b1d22','#ffd23f']],
     hills:{knot:30,amp:0.6,bumps:1,bh:0.5,bw:7,hump:[0.5,0.66,0.8,0.94,3.6]},
     // Sateinen: märkä asfaltti ja sora pitävät huonommin, taivas harmaa ja tie kiiltää
     extra:{name:'Suomi Harju',ekName:'Harju',len:260,tight:0.5,straight:0.32,v:'3',city:0.45,cityGrip:0.86,grip:0.78,rain:true,
-      sky:'#9fa9ae',fog:[30,82],sunI:1.15,sun:0xdfe6ea,hemiSky:0xc9d2d8,hemiGround:0x4a5240,dust:'#cfd5da',skid:'#3e3a34'}},
+      sky:'#4f5c69',fog:[30,82],sunI:0.5,sun:0xaebfd2,sunDir:[-12,24,10],hemiSky:0x7e8b9a,hemiGround:0x2b2f27,hemiI:0.85,night:'#ffd79a',dust:'#cfd5da',skid:'#3e3a34'}},   // sateinen iltahämärä, katulamput palavat
   // Karlstad: ympäriajettava kahdeksikko, jossa reitti ylittää itsensä sillalla. Lähtö ja maali samassa paikassa
   ruotsi:{id:'ruotsiyek',seed:31401,col:'#1d5fa8',col2:'#f6c400',text:'PUBLIKSTRÄCKA',ads:[['SLADI','#ffd23f','#1b140e'],['KARLSTAD','#1d5fa8','#f6c400'],['KÖR!','#c8281e','#ffffff'],['SVERIGE','#f6c400','#1d5fa8'],['SLADI','#1b1d22','#ffd23f']],
     hills:{knot:28,amp:0.5,bumps:0,bh:0.5,bw:8,bridge:[2.3,26]},
-    extra:{name:'Ruotsi Karlstad',ekName:'Karlstad',v:'2',loop:{a:44,b:40,w:5,w2:2.5,t0:0.55},labels:['START · MÅL','MÅL']}}
+    extra:{name:'Ruotsi Karlstad',ekName:'Karlstad',v:'2',loop:{a:44,b:40,w:5,w2:2.5,t0:0.55},labels:['START · MÅL','MÅL'],
+      sky:'#2d3b55',fog:[40,95],sunI:0.45,sun:0xa9bce0,sunDir:[12,24,-10],hemiSky:0x8494b8,hemiGround:0x8a96b0,hemiI:1.0,night:'#eaf2ff'}}   // valaistu talvi-ilta
 };
 for(const c of COUNTRIES){const d=SS_DEF[c];
   THEMES[d.id]=Object.assign({},THEMES[c],{name:THEMES[c].name+' yleisö-EK',card:THEMES[c].name,seed:d.seed,len:170,tight:0.55,straight:0.3,superSpecial:true,
@@ -802,6 +813,16 @@ let gripK=1;
 let trackId='kaupunki';
 try{const t=localStorage.getItem('poytaralli-track');if(THEMES[t])trackId=t;}catch(e){}
 const hemi=new THREE.HemisphereLight(0xfff4e0,0x6b5a48,1.1);scene.add(hemi);
+// Vuorokaudenaika: auringon suunta teemasta. Iltaradoilla auton ajovalot (yksi kohdevalo) ja valolammikot lamppujen alla.
+const SUNOFF=new THREE.Vector3(-14,26,12),HEAD_I=60;
+const headL=new THREE.SpotLight(0xfff1d6,0,24,0.5,0.55,1.3);headL.castShadow=false;scene.add(headL);scene.add(headL.target);
+let lightPools=[];
+// Ajovalojen keila tiellä: läpikuultava, additiivinen kiila auton edessä (näkyy selvästi myös kevyillä grafiikoilla)
+const beamTex=canvasTex(64,128,(g,w,h)=>{for(let y=0;y<h;y++){const t=y/h,a=Math.pow(1-t,1.4)*Math.min(1,t*6),half=(0.18+0.82*t)*w/2;
+  const gr=g.createLinearGradient(w/2-half,0,w/2+half,0);gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(0.5,`rgba(255,255,255,${a})`);gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,h-1-y,w,1);}});
+const headBeam=(()=>{const gg=new THREE.PlaneGeometry(4.2,10);gg.rotateX(-Math.PI/2);gg.translate(0,0.07,-5.6);
+  const m=new THREE.Mesh(gg,new THREE.MeshBasicMaterial({map:beamTex,color:'#fff0cf',transparent:true,opacity:0.55,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4}));
+  m.renderOrder=4;m.visible=false;m.rotation.order='YXZ';scene.add(m);return m;})();
 let world=new THREE.Group();scene.add(world);
 let L,N,DS,SP,TX,TZ,NX,NZ,START,FIN,CPS,CURV,BX0,BX1,BZ0,BZ1,hash,Y,GY,KY,HY=false,HMAP=null,SW=-1,GA=1,BR1=-1,BR2=-1,LAPEND=-1;
 const HC=6,hkey=(a,b)=>a*100003+b;
@@ -1565,11 +1586,12 @@ function cityBlock(x,z,dist,yaw){
   sMesh(geoBox,mat('#7d7a75'),x,h+0.03,z,w*0.9,0.06,d*0.9,false,0,yaw,0);
 }
 const LAMP_MAT=new THREE.MeshStandardMaterial({color:'#fff6d6',emissive:'#ffe2a0',emissiveIntensity:2.6});   // palaa, ja hehkuu Ultrassa
-function streetLamp(x,z,yaw){
+function streetLamp(x,z,yaw,back=0){
   sMesh(trunkGeo,mat('#3b3f46'),x,0.75,z,0.6,1.5,0.6);
   const ax=x+Math.sin(yaw)*0.25,az=z+Math.cos(yaw)*0.25;
   sMesh(geoBox,mat('#3b3f46'),ax,1.48,az,0.05,0.05,0.5,false,0,yaw,0);
   sMesh(geoBox,LAMP_MAT,x+Math.sin(yaw)*0.48,1.43,z+Math.cos(yaw)*0.48,0.16,0.06,0.22,false,0,yaw,0);
+  if(THEMES[trackId].night)lightPools.push([x+Math.sin(yaw)*(0.9+back),z+Math.cos(yaw)*(0.9+back),2.1+back*0.3,THEMES[trackId].night,0.24]);
 }
 function waterTower(x,z){
   // Vesilinna harjun laella: kivinen jalka ja leveä lieriö, jossa näköalakerros
@@ -1582,8 +1604,10 @@ function waterTower(x,z){
 function harjuScenery(){
   const swI=sIdx(SW);
   // Katulamput kaupunkiosuudelle
-  for(let s=START+2;s<SW-1;s+=5.5)for(const sd of[-1,1]){const i=sIdx(s),o=HW+1.0,x=SP[i].x+NX[i]*sd*o,z=SP[i].z+NZ[i]*sd*o;
-    if(distTrack(x,z,6)<HW+0.8||nearCrowd(x,z,1.2))continue;streetLamp(x,z,Math.atan2(-NX[i]*sd,-NZ[i]*sd));}
+  // Jos yleisö on lampun paikalla, lamppu siirretään yleisön taakse (illalla valoja tarvitaan koko kaupunkiosuudelle)
+  for(let s=START+2;s<SW-1;s+=5.5)for(const sd of[-1,1]){const i=sIdx(s);
+    for(const o of[HW+1.0,HW+2.4,HW+3.6]){const x=SP[i].x+NX[i]*sd*o,z=SP[i].z+NZ[i]*sd*o;
+      if(distTrack(x,z,6)<HW+0.8||nearCrowd(x,z,1.2))continue;streetLamp(x,z,Math.atan2(-NX[i]*sd,-NZ[i]*sd),o-HW-1.0);break;}}
   // Vesilinna harjun korkeimmalle kohdalle tien viereen
   let top=swI;for(let i=swI;i<sIdx(FIN-10);i++)if(Y[i]>Y[top])top=i;
   {let done=false;for(const o of[HW+4.5,HW+6,HW+7.5])for(const sd of[1,-1]){if(done)break;const x=SP[top].x+NX[top]*sd*o,z=SP[top].z+NZ[top]*sd*o;
@@ -1790,7 +1814,8 @@ function buildWorld(id){
   const th=THEMES[id];trackId=id;
   scene.remove(world);
   scene.background.set(th.sky);scene.fog.color.set(th.sky);const fg=th.fog||[55,105];scene.fog.near=fg[0];scene.fog.far=fg[1];
-  sun.intensity=th.sunI||2.5;gripK=th.grip||1;snowPts.visible=!!th.snow;rainSeg.visible=!!th.rain;postGrade(id);
+  sun.intensity=th.sunI||2.5;hemi.intensity=th.hemiI||1.1;const sd=th.sunDir||[-14,26,12];SUNOFF.set(sd[0],sd[1],sd[2]);
+  headL.intensity=th.night?HEAD_I:0;headBeam.visible=!!th.night;lightPools=[];if(typeof setHeadGlow==="function")setHeadGlow(!!th.night);gripK=th.grip||1;snowPts.visible=!!th.snow;rainSeg.visible=!!th.rain;postGrade(id);
   sun.color.setHex(th.sun);hemi.color.setHex(th.hemiSky);hemi.groundColor.setHex(th.hemiGround);
   document.body.style.background=th.sky;
   const wc=worldCache[id];
@@ -1861,10 +1886,51 @@ function buildWorld(id){
   R=mulberry32(th.seed*7919+11);
   if(th.city)harjuScenery();
   else if(th.scenery==='finland')finlandScenery();else if(th.scenery==='sweden')swedenScenery();else if(th.scenery==='japan')japanScenery();else cityScenery();
+  if(th.night&&th.superSpecial&&!th.city)floodLights(th);
   flushStatic();
   applyTerrain(th);
   if(!th.superSpecial)roadPosts(id);
+  buildPools();
   worldCache[id]={g:{L,N,DS,SP,TX,TZ,NX,NZ,START,FIN,CPS,CURV,BX0,BX1,BZ0,BZ1,hash,Y,GY,KY,HY,HMAP,SW,GA,BR1,BR2,LAPEND},crowds,crowdAt,signAt,world};
+}
+
+// ---------- Iltavalaistus ----------
+// Valolammikot: lamppujen alle maahan pehmeä, additiivinen valoläiskä. Kaikki yhtenä verkkona, maaston muotoja myötäillen.
+const poolTex=canvasTex(64,64,(g,w,h)=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(0.45,'rgba(255,255,255,.55)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,w,h);});
+function buildPools(){
+  if(!lightPools.length)return;
+  const G=6,pos=[],uv=[],col=[],idx=[];const c=new THREE.Color();
+  for(const[x,z,r,hex,k]of lightPools){
+    c.set(hex).multiplyScalar(k);const b=pos.length/3;
+    for(let j=0;j<=G;j++)for(let i=0;i<=G;i++){const px=x+(i/G-0.5)*2*r,pz=z+(j/G-0.5)*2*r;
+      pos.push(px,(HY?Math.max(groundH(px,pz),roadYAt(px,pz)):0)+0.07,pz);uv.push(i/G,j/G);col.push(c.r,c.g,c.b);}
+    for(let j=0;j<G;j++)for(let i=0;i<G;i++){const a=b+j*(G+1)+i;idx.push(a,a+G+1,a+1,a+1,a+G+1,a+G+2);}
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setIndex(idx);
+  const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:poolTex,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,fog:true}));
+  m.renderOrder=3;m.userData.ribbon=true;world.add(m);
+}
+// Tien korkeus lähimmästä tiepisteestä (valoläiskä ei saa painua tien alle)
+function roadYAt(x,z){let bi=-1,bd=1e9;const cx=Math.floor(x/HC),cz=Math.floor(z/HC);
+  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=hash.get(hkey(cx+a,cz+b));if(!l)continue;for(const i of l){const d=(SP[i].x-x)**2+(SP[i].z-z)**2;if(d<bd){bd=d;bi=i;}}}
+  return bi>=0&&bd<(HW+1)**2?Y[bi]:-1e9;}
+// Yleisö-EK:n valomastot: korkea pylväs ja hehkuva valaisin. Valo osuu tielle mastoa vastapäätä.
+function floodLights(th){
+  const col=th.night,head=new THREE.MeshStandardMaterial({color:'#ffffff',emissive:col,emissiveIntensity:3.2});
+  let side=1;
+  for(let sv=START+6;sv<(th.loop?LAPEND:FIN)-4;sv+=20){
+    const i=sIdx(sv);side=-side;
+    let o=HW+6.5,x,z,ok=false;
+    for(let t=0;t<7&&!ok;t++,o+=1.4){x=SP[i].x+NX[i]*side*o;z=SP[i].z+NZ[i]*side*o;
+      ok=distTrack(x,z,o+1)>HW+4.5&&!crowdAt.some(c=>Math.hypot(c[0]-x,c[1]-z)<1.2);}
+    if(!ok)continue;
+    const yaw=Math.atan2(SP[i].x-x,SP[i].z-z);
+    sMesh(trunkGeo,mat('#2f333a'),x,2.4,z,1.4,4.8,1.4);
+    sMesh(geoBox,mat('#2f333a'),x,4.75,z,0.9,0.08,0.08,false,0,yaw+Math.PI/2,0);
+    for(const d of[-0.3,0.3])sMesh(geoBox,head,x+Math.cos(yaw)*d,4.85,z-Math.sin(yaw)*d,0.32,0.22,0.12,false,-0.5,yaw,0);
+    lightPools.push([SP[i].x+NX[i]*side*0.8,SP[i].z+NZ[i]*side*0.8,4.6,col,0.32]);
+  }
 }
 
 // Tienvarsipaalut: silmälle kiintopisteitä, jotka vilistävät ohi. Yksi InstancedMesh varrelle ja toinen hatulle.
@@ -2069,7 +2135,7 @@ function makeCar(color,ghost,type='coupe'){
   const body=new THREE.MeshStandardMaterial({color,roughness:type==='urheilu'?0.3:0.55,metalness:type==='urheilu'?0.25:0.1,map:patinaTex(lvl)});
   const glass=new THREE.MeshStandardMaterial({color:'#2b3b4a',roughness:0.12,metalness:0.55});
   const dark=mat('#1b1c20'),black=mat('#121214'),chrome=new THREE.MeshStandardMaterial({color:'#b9bcc2',roughness:0.3,metalness:0.8});
-  const hl=new THREE.MeshStandardMaterial({color:'#fff6d8',emissive:'#fff1c0',emissiveIntensity:0.6});
+  const hl=new THREE.MeshStandardMaterial({color:'#fff6d8',emissive:'#fff1c0',emissiveIntensity:THEMES[trackId]&&THEMES[trackId].night?3:0.6});g.userData.hl=hl;
   const tl=new THREE.MeshStandardMaterial({color:'#b3121b',emissive:'#ff1a24',emissiveIntensity:0.35});g.userData.tl=tl;
   const add=(geo,m,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.set(rx,ry,rz);o.castShadow=true;o.receiveShadow=true;g.add(o);return o;};
   // Profiilista pursotettu osa: pts = [eteenpäin, korkeus], leveys sivusuunnassa
@@ -2482,6 +2548,21 @@ function checkpoint(t,i){
 let deltaTimer;
 function showDelta(d,pct){const el=$('delta');el.innerHTML=(pct?`<small>${pct} %</small>`:'')+sfmt(d);el.className='show '+(d<0?'neg':'pos');clearTimeout(deltaTimer);deltaTimer=setTimeout(()=>el.className='',1800);}
 function showSplit(t,pct){const el=$('delta');el.innerHTML=`<small>${pct} %</small>${fmt(t)}`;el.className='show';clearTimeout(deltaTimer);deltaTimer=setTimeout(()=>el.className='',1500);}
+// Läheltä piti: maalissa kerrotaan lähin tavoite, joka jäi niukasti saavuttamatta (mitali, ohitus toplistalla tai ennätys).
+// Pieni ero houkuttaa yrittämään heti uudestaan.
+const gapTxt=g=>g.toFixed(2).replace('.',',')+' s';
+function nearMiss(total,isBest,prev,newMedal){
+  const c=[],mt=medalTimes(trackId,carId);
+  if(mt){const i=MEDALS.indexOf(newMedal||'');for(let k=MEDALS.length-1;k>i;k--){const g=total-mt[MEDALS[k]];if(g>0&&g<=0.6){c.push({g,txt:`${md(MEDALS[k])}${gapTxt(g)} ${MEDALS[k]==='gold'?'kultaan':MEDALS[k]==='silver'?'hopeaan':'pronssiin'}!`});break;}}}
+  const before=prev?prev.total:Infinity,seen=new Set();
+  for(const sc of['friends','all','week']){const e=typeof lbCache==='object'&&lbCache[trackId+'|'+carId+'|'+sc];if(!e)continue;
+    let o=null;for(const r of e.rows){const tt=r.time_ms/1000;if(r.is_me||tt>=total||tt>=before)continue;if(!o||tt>o.t)o={t:tt,n:r.nick,rk:r.rank};}
+    if(o&&!seen.has(o.n)){seen.add(o.n);const g=total-o.t;if(g<=0.6)c.push({g,txt:`${gapTxt(g)} ${sc==='friends'?'kaverin ':''}${esc(o.n)} ohi${sc==='all'?` (sija ${o.rk})`:''}!`});}}
+  if(!isBest&&prev){const g=total-prev.total;if(g>0&&g<=0.5)c.push({g,txt:`${gapTxt(g)} ennätyksestä!`});}
+  if(!c.length)return'';
+  c.sort((a,b)=>a.g-b.g);
+  return `<div class="near"><b>Läheltä piti</b><span>${c[0].txt}</span></div>`;
+}
 function finish(t){
   state='done';finalTime=t;addStat('finishes');addStat('dist',FIN-START);if(duel)duelFinish(t,rec);
   const total=t,isBest=!best||total<best.total,prev=best;
@@ -2492,12 +2573,12 @@ function finish(t){
   achRunDone(total,prev&&isBest?prev.total-total:0);
   const runMedal=medalFor(total,trackId,carId),newMedal=medalFor(best.total,trackId,carId);
   let mline='';
-  if(newMedal&&newMedal!==oldMedal)mline=`<div class="mline">${md(newMedal)}Ansaitsit ${MEDAL_NAME[newMedal]}mitalin!</div>`;
+  if(newMedal&&newMedal!==oldMedal){const mg=medalTimes(trackId,carId)[newMedal]-total;mline=`<div class="mline">${md(newMedal)}Ansaitsit ${MEDAL_NAME[newMedal]}mitalin!${mg<0.1?` <small class="tight">vain ${gapTxt(mg)} marginaalilla</small>`:''}</div>`;}
   else if(medalTimes(trackId,carId)){const mt=medalTimes(trackId,carId),next=MEDALS.find(k=>MEDALS.indexOf(k)>MEDALS.indexOf(newMedal||'')&&best.total>mt[k]);if(next)mline=`<div class="mline q">Seuraava: ${md(next)}${MEDAL_NAME[next]} ${fmt(mt[next],1)} (${sfmt(best.total-mt[next])} s)</div>`;else if(runMedal==='gold')mline=`<div class="mline">${md('gold')}Kulta-ajo!</div>`;}
   const rows=splits.map((t,i)=>`<li>${(i+1)*25} %<span>${fmt(t)}</span></li>`).join('')+`<li>Maali<span>${fmt(total)}</span></li>`;
   let vs='';
   if(rival){const d=total-rival.time,nm=esc(rival.name);vs=d<0?`<div class="vs win">Voitit haastajan ${nm} ${sfmt(d).slice(1)} s!</div>`:`<div class="vs lose">${nm} oli ${sfmt(d).slice(1)} s nopeampi. Yritä uudestaan!</div>`;}
-  $('result').innerHTML=`<div class="res"><div class="rt">${fmt(total)}</div>${vs}<div class="rl">${isBest?(prev?'Uusi ennätys! '+sfmt(total-prev.total):'Ensimmäinen ennätys!'):'Ennätys '+fmt(best.total)+' ('+sfmt(total-best.total)+')'}</div>${mline}<ol>${rows}</ol>${nick.value.trim()?'':'<div class="rnick"><small>Anna nimimerkki, niin aikasi näkyvät muille toplistalla</small><span><input id="rNick" maxlength="16" placeholder="Nimimerkki" autocomplete="nickname"><button type="button" id="rNickOk">Tallenna</button></span></div>'}</div>`;
+  $('result').innerHTML=`<div class="res"><div class="rt">${fmt(total)}</div>${vs}${nearMiss(total,isBest,prev,newMedal)}<div class="rl">${isBest?(prev?'Uusi ennätys! '+sfmt(total-prev.total):'Ensimmäinen ennätys!'):'Ennätys '+fmt(best.total)+' ('+sfmt(total-best.total)+')'}</div>${mline}<ol>${rows}</ol>${nick.value.trim()?'':'<div class="rnick"><small>Anna nimimerkki, niin aikasi näkyvät muille toplistalla</small><span><input id="rNick" maxlength="16" placeholder="Nimimerkki" autocomplete="nickname"><button type="button" id="rNickOk">Tallenna</button></span></div>'}</div>`;
   celebrate(isBest||(newMedal&&newMedal!==oldMedal));setCount(isBest&&prev?'ENNÄTYS!':'MAALI!');setTimeout(()=>{if(countShown==='MAALI!'||countShown==='ENNÄTYS!')setCount('');},1800);
   $('start').textContent='Aja uudestaan';
   renderChallengeBtn();renderTracks();renderMedals();renderCars();updateBadge();showTab('aja');
@@ -3132,6 +3213,8 @@ function renderFriends(){
   for(const d of loadDuels()){if(!d.opp&&!d.oppId)continue;if(d.status==='expired'||d.status==='cancelled')continue;const key=d.oppId||('n:'+d.opp),f=by[key]||(by[key]={name:(d.oppId&&nm[d.oppId])||d.opp||'Kaveri',w:0,l:0,t:0,open:0,last:0,list:[]});
     if(d.status==='done'){const o=duelOutcome(d);if(o==='win')f.w++;else if(o==='lose')f.l++;else f.t++;f.list.push(d);}else f.open++;
     f.last=Math.max(f.last,d.updated||d.created);}
+  // Kutsulla lisätyt kaverit (pilvestä), myös ne joiden kanssa ei ole vielä ajettu
+  for(const c of loadJSON(FRIENDS,[])){const f=by[c.id];if(f){f.fid=c.id;continue;}by[c.id]={name:nm[c.id]||c.nick||'Kaveri',w:0,l:0,t:0,open:0,last:c.since||0,list:[],fid:c.id};}
   const list=Object.values(by).sort((a,b)=>(b.w+b.l+b.t)-(a.w+a.l+a.t)||b.last-a.last);
   let W=0,Lo=0,T=0;for(const f of list){W+=f.w;Lo+=f.l;T+=f.t;}
   const pct=W+Lo+T?Math.round(W/(W+Lo+T)*100):0;
@@ -3142,17 +3225,20 @@ function renderFriends(){
     // Putki: viimeisimmät peräkkäiset samat tulokset
     let st='';if(f.list.length){const o0=duelOutcome(f.list[0]);let k=0;while(k<f.list.length&&duelOutcome(f.list[k])===o0)k++;if(k>=2&&o0!=='tie')st=`<span class="streak ${o0}">${k} ${o0==='win'?'voittoa':'tappiota'} putkeen</span>`;}
     const hist=f.list.slice(0,5).map(d=>{const o=duelOutcome(d);return `<li><span>${tdot(d.track)}${esc(trackLabel(d.track))} · ${esc(carName(d.car))}</span><span class="ht">${d.mine?fmt(d.mine.t):'–'} <small>vs ${d.their?fmt(d.their.t):'–'}</small></span><span class="pill ${o}">${o==='win'?'V':o==='lose'?'H':'T'}</span></li>`;}).join('');
-    return `<details class="fr"><summary class="li">${avHtml(f.name)}<span class="l"><b>${esc(f.name)}</b><small>${n} ${n===1?'kisa':'kisaa'}${f.open?' · '+f.open+' kesken':''} · viimeksi ${dateFi(f.last)}</small><span class="wl"><b style="width:${pw}%"></b><i style="width:${pl}%"></i></span></span><span class="r"><small class="lead ${f.w>f.l?'win':f.w<f.l?'lose':''}">${f.w>f.l?'johdat':f.w<f.l?'häviöt':n?'tasan':''}</small><span class="score ${f.w>f.l?'win':f.w<f.l?'lose':''}">${f.w}–${f.l}</span>${st}</span></summary>${hist?`<ul class="hist">${hist}</ul>`:'<p class="hist0">Ei vielä ratkenneita kisoja.</p>'}</details>`;
+    return `<details class="fr"><summary class="li">${avHtml(f.name)}<span class="l"><b>${esc(f.name)}</b><small>${n||f.open?`${n} ${n===1?'kisa':'kisaa'}${f.open?' · '+f.open+' kesken':''} · viimeksi ${dateFi(f.last)}`:`Ei vielä kisoja · kaveri ${dateFi(f.last)} alkaen`}</small><span class="wl"><b style="width:${pw}%"></b><i style="width:${pl}%"></i></span></span><span class="r"><small class="lead ${f.w>f.l?'win':f.w<f.l?'lose':''}">${f.w>f.l?'johdat':f.w<f.l?'häviöt':n?'tasan':''}</small><span class="score ${f.w>f.l?'win':f.w<f.l?'lose':''}">${f.w}–${f.l}</span>${st}</span></summary>${hist?`<ul class="hist">${hist}</ul>`:'<p class="hist0">Ei vielä ratkenneita kisoja.</p>'}${f.fid?`<button class="frm" data-unfriend="${esc(f.fid)}">Poista kaveri</button>`:''}</details>`;
   }).join('')
-    :`<div class="empty"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="18" cy="17" r="7"/><path d="M5 40c1.6-7 6.6-11 13-11s11.4 4 13 11"/><circle cx="34" cy="19" r="5"/><path d="M33 29c5.6-.4 9.6 2.8 10.8 8.8"/></svg>Ei vielä kavereita. Haasta kaveri kaksintaisteluun, niin keskinäinen tilasto alkaa kertyä.</div>`;
+    :`<div class="empty"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="18" cy="17" r="7"/><path d="M5 40c1.6-7 6.6-11 13-11s11.4 4 13 11"/><circle cx="34" cy="19" r="5"/><path d="M33 29c5.6-.4 9.6 2.8 10.8 8.8"/></svg>Ei vielä kavereita. Lähetä kaverille kutsu yllä olevalla napilla tai haasta hänet kaksintaisteluun.</div>`;
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='0.9.76';
+const APP_VERSION='0.9.80';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'1.12.2026',v:'0.9.76',items:[
-    'Lisää vauhdin tuntua: kamera katsoo kovassa vauhdissa kauemmas eteen, jää kiihdytyksessä hieman jälkeen ja valuu jarrutuksessa eteen. Soralla ja lumella kuva tärisee vauhdin mukaan. Pääerikoiskokeiden tienvarressa on nyt paalut: Japanissa valkoiset oranssilla heijastimella, Suomessa mustahattuiset ja Ruotsissa korkeat oranssit lumikepit',
+  {d:'1.12.2026',v:'0.9.80',items:[
+    'Vuorokaudenajat: Japanin Momiji-tōge ajetaan syysillan matalassa auringossa ja Ruotsin Vargåsen sinisenä talviaamuna. Yleisö-EK:t ajetaan illalla: Harjussa katulamput valaisevat sateisen kadun, Kirigaminella sumu hehkuu lämpimissä valoissa ja Karlstadissa valomastot valaisevat radan. Illalla autossa palavat ajovalot',
+    'Läheltä piti: maalissa näet, jos jäit niukasti paitsi mitalista, ennätyksestä tai jonkun ohittamisesta toplistalla, esimerkiksi "0,14 s kultaan!" tai "0,21 s kaverin Mikko ohi!". Niukka mitali näyttää myös marginaalin',
+    'Suora kaverikutsu: Kaverit-välilehden Kutsu kaveri -napista saat linkin. Kun kaveri avaa sen, olette kavereita heti, ilman kaksintaistelua. Kaveri näkyy listalla ja toplistan Kaverit-näkymässä, ja hänet voi poistaa kaverin rivin alta',
+    'Lisää vauhdin tuntua: kamera katsoo kovassa vauhdissa kauemmas eteen, jää kiihdytyksessä hieman jälkeen ja valuu jarrutuksessa eteen. Pääerikoiskokeiden tienvarressa on nyt paalut: Japanissa valkoiset oranssilla heijastimella, Suomessa mustahattuiset ja Ruotsissa korkeat oranssit lumikepit',
     'Korjattu kuvan nykiminen 90/120 Hz -näytöillä: 60 kuvan/s rajoitin ei enää piirrä myöhästyneitä kuvia kahta peräkkäin, joten kuvataajuus pysyy tasaisena eikä hypi 60–80 välillä',
     'Ultra-grafiikkaan valon hehku: aurinko lumella, katulamput ja jarruvalot hehkuvat. Jarruvalot syttyvät nyt jarruttaessa kaikilla grafiikka-asetuksilla, ja Harjun katulamput palavat',
     'Uusi Ultra-grafiikka tehokkaille puhelimille: jokaisella maalla on oma värisävynsä (Japanin syksyn lämmin oranssi, Suomen kesäillan kulta, Ruotsin kylmä sini), ja yleisö-EK:illa sään mukainen sävy. Automaattinen grafiikka kokeilee Ultraa itse, kun peli pyörii sulavasti',
@@ -3459,7 +3545,7 @@ async function cloudInit(){
     if(!session){const{data,error}=await cloud.sb.auth.signInAnonymously();if(error)throw error;session=data.session;}
     cloud.user=session.user;cloud.status='on';cloud.err='';
     await cloudAfterLogin();renderCloud();
-    cloudPushNick();await cloudSyncBests();await cloudFlush();cloudPollDuels();cloudFriendNicks();lbLoad();progSync().catch(()=>{});cloudRestoreDuels().catch(()=>{});
+    cloudPushNick();await cloudSyncBests();await cloudFlush();cloudPollDuels();cloudFriendNicks();cloudFriends();friendAddPending();lbLoad();progSync().catch(()=>{});cloudRestoreDuels().catch(()=>{});
   }catch(e){cloud.status=cloud.user?'offline':'error';cloud.err=String(e&&e.message||e);}
   renderCloud();
 }
@@ -3613,6 +3699,68 @@ async function cloudFriendNicks(){
   }catch(e){}
 }
 document.querySelector('.tabbar [data-tab=kaverit]').addEventListener('click',()=>cloudFriendNicks());
+
+// ---------- Suora kaverikutsu ----------
+// Linkki #kaveri-<tunnus>-<nimi>. Kun kaveri avaa sen, pilvi lisää kaveruuden molempiin suuntiin:
+// kaveri näkyy listalla ja toplistan Kaverit-näkymässä heti, vaikka kisoja ei olisi vielä ajettu.
+const FRIENDS='sladi-friends',FPEND='sladi-friend-pending';
+const friendsVisible=()=>!document.querySelector('section[data-tab=kaverit]').hidden;
+async function cloudFriends(){
+  if(!cloud.user)return;
+  try{const{data,error}=await cloud.sb.rpc('sladi_friends');if(error)throw error;
+    const list=(data||[]).map(r=>({id:r.friend_id,nick:r.nick||'',since:r.since?new Date(r.since).getTime():Date.now()}));
+    saveJSON(FRIENDS,list);const m=loadJSON(NICKS,{});for(const r of list)if(r.nick)m[r.id]=r.nick;saveJSON(NICKS,m);
+    if(friendsVisible())renderFriends();
+  }catch(e){}
+}
+function friendToast(name,msg,cls){
+  const el=$('toast');el.innerHTML=`${avHtml(name)}<span><b>${esc(msg)}</b><small>Kaverit-välilehdellä näet kisanne ja toplistalla hänen aikansa</small></span>`;
+  el.className='toast show '+(cls||'win');el.dataset.id='';buzz([40,40,40]);
+  clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),5000);
+}
+async function friendAddPending(){
+  let p;try{p=JSON.parse(localStorage.getItem(FPEND));}catch(e){}
+  if(!p||!cloud.user)return;
+  if(p.id===cloud.user.id){localStorage.removeItem(FPEND);friendToast(myName(),'Tämä on oma kutsulinkkisi','tie');return;}
+  try{
+    const{data,error}=await cloud.sb.rpc('sladi_friend_add',{p_friend:p.id});if(error)throw error;
+    localStorage.removeItem(FPEND);
+    if(typeof data==='string'&&data.startsWith('ok')){const nk=data.slice(3)||p.name||'Kaveri';
+      const list=loadJSON(FRIENDS,[]).filter(x=>x.id!==p.id);list.unshift({id:p.id,nick:nk,since:Date.now()});saveJSON(FRIENDS,list);
+      const m=loadJSON(NICKS,{});m[p.id]=nk;saveJSON(NICKS,m);
+      friendToast(nk,`${nk} on nyt kaverisi`);if(friendsVisible())renderFriends();lbLoad();}
+    else if(data==='not_found')friendToast(p.name||'?','Kutsua ei löytynyt. Pyydä kaverilta uusi linkki.','lose');
+    else if(data==='full')friendToast(p.name||'?','Kaverilista on täynnä','lose');
+  }catch(e){}   // yhteys poikki: yritetään uudelleen, kun pilvi on taas käytössä
+}
+function parseFriendInvite(){
+  const m=location.hash.match(/^#kaveri-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-([a-z0-9]*)$/);
+  if(!m)return false;clearHash();
+  try{localStorage.setItem(FPEND,JSON.stringify({id:m[1],name:decName(m[2])}));}catch(e){}
+  friendAddPending();return true;
+}
+$('inviteBtn').addEventListener('click',async()=>{
+  const box=$('inviteBox');box.hidden=false;
+  if(!cloud.user){$('inviteLink').value='';$('inviteMsg').textContent='Kutsu tarvitsee yhteyden pilveen. Yritä hetken päästä uudelleen.';return;}
+  const url=location.href.split('#')[0]+'#kaveri-'+cloud.user.id+'-'+encName(myName());
+  $('inviteLink').value=url;
+  $('inviteMsg').textContent=nick.value.trim()?'Kun kaveri avaa linkin, olette kavereita ja näette toistenne ajat toplistalla.':'Kun kaveri avaa linkin, olette kavereita. Vinkki: lisää nimimerkki Profiilissa, niin kaveri tunnistaa sinut.';
+  if(navigator.share){try{await navigator.share({title:'Sladi',text:`Liity kaverikseni Sladissa! Kisataan ralliajoissa: ${myName()}`,url});}catch(e){}}
+});
+$('inviteCopy').addEventListener('click',()=>{
+  const inp=$('inviteLink');if(!inp.value)return;
+  try{navigator.clipboard.writeText(inp.value).then(()=>{$('inviteMsg').textContent='Linkki kopioitu leikepöydälle.';}).catch(()=>inp.select());}catch(e){inp.select();}
+});
+$('friendList').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-unfriend]');if(!b)return;e.preventDefault();
+  const id=b.dataset.unfriend,nm=(loadJSON(NICKS,{})[id])||'kaveri';
+  if(!confirm(`Poistetaanko ${nm} kavereista? Aiemmat kisat säilyvät historiassa.`))return;
+  try{if(cloud.user){const{error}=await cloud.sb.rpc('sladi_friend_remove',{p_friend:id});if(error)throw error;}
+    saveJSON(FRIENDS,loadJSON(FRIENDS,[]).filter(x=>x.id!==id));renderFriends();lbLoad();
+  }catch(err){alert('Poisto ei onnistunut. Tarkista yhteys ja yritä uudelleen.');}
+});
+document.querySelector('.tabbar [data-tab=kaverit]').addEventListener('click',()=>cloudFriends());
+addEventListener('hashchange',parseFriendInvite);
 async function cloudDuelAnswer(d){
   if(!cloud.user)return'offline';
   try{
@@ -3748,7 +3896,7 @@ function chaseCam(dt,snap){
   const aw=AHEAD+AHEAD_V*((state==='race'||state==='done')&&car.crashT===0?Math.min(1,car.v/11):0);camAhead=snap?aw:camAhead+(aw-camAhead)*Math.min(1,dt*1.5);
   target.set(camF.x+kx+_fw.x*camAhead,camF.y,camF.z+kz+_fw.z*camAhead);
   camera.lookAt(target);camShake();
-  sun.position.set(camF.x-14,26+camF.y,camF.z+12);sun.target.position.set(camF.x+_fw.x*15,camF.y,camF.z+_fw.z*15);
+  sun.position.set(camF.x+SUNOFF.x,SUNOFF.y+camF.y,camF.z+SUNOFF.z);sun.target.position.set(camF.x+_fw.x*15,camF.y,camF.z+_fw.z*15);
 }
 let rotDismissed2=false;
 $('rotOk').addEventListener('click',()=>{rotDismissed2=true;$('rotate').style.display='none';});
@@ -3765,7 +3913,7 @@ function resize(){
 addEventListener('resize',resize);
 
 // ---------- Silmukka ----------
-resetCar();resize();parseChallenge();
+resetCar();resize();if(!parseFriendInvite())parseChallenge();
 $('best').textContent=best?fmt(best.total):'–';
 let last=performance.now();
 const btnGas=$('btnGas'),btnBrake=$('btnBrake'),gripBar=$('gripBar'),pfill=$('pfill'),pcar=$('pcar'),spdEl=$('spd');
@@ -3795,6 +3943,7 @@ function updateBody(dt){
     body.pv+=((tp-body.p)*S.k-body.pv*S.d)*h;body.p+=body.pv*h;
   }
 }
+function setHeadGlow(on){try{if(carMesh&&carMesh.userData.hl)carMesh.userData.hl.emissiveIntensity=on?3:0.6;}catch(e){}}   // carMesh ei ole vielä olemassa ensimmäisellä rakennuskerralla
 function updateVisuals(){
   // Jarruvalot syttyvät jarruttaessa (Ultrassa ne myös hehkuvat)
   if(carMesh&&carMesh.userData.tl){const br=(keyIn.brake||touchIn.brake)&&(state==='race'||state==='count');const tl=carMesh.userData.tl;tl.emissiveIntensity+=((br?4:0.35)-tl.emissiveIntensity)*0.4;}
@@ -3809,6 +3958,8 @@ function updateVisuals(){
   carMesh.position.set(car.x,car.y,car.z);
   carMesh.rotation.order='YXZ';
   carMesh.rotation.set(body.p+pitch,car.h,body.r);
+  if(headBeam.visible){headBeam.position.set(car.x,car.y,car.z);headBeam.rotation.set(-pitch,car.h+Math.PI,0);}
+  if(headL.intensity>0){const fx=Math.sin(car.h),fz=Math.cos(car.h);headL.position.set(car.x+fx*0.7,car.y+0.55,car.z+fz*0.7);headL.target.position.set(car.x+fx*11,car.y-0.6,car.z+fz*11);}
   carMesh.visible=!(car.blink>0&&Math.floor(car.blink/6)%2===1);
   const ld=state==='race'?car.load:0;
   // Pito palkkeina: vihreä, keltainen pidon rajalla, punainen vilkkuu kun auto luistaa
@@ -3951,11 +4102,6 @@ function camShake(){
   const slide=state==='race'&&car.crashT<=0&&car.load>0.9?Math.min(0.06,(car.load-0.9)*0.12)*(THEMES[trackId].gravel||THEMES[trackId].snow?1:0.5):0;
   const a=shake*shake*0.6+slide;
   if(a>0.0005){camera.position.x+=(Math.random()-.5)*a;camera.position.y+=(Math.random()-.5)*a;camera.position.z+=(Math.random()-.5)*a;}
-  // Tien tärinä: soralla selvä, lumella vähän pienempi, asfaltilla lähes tyyni. Kasvaa vauhdin mukana.
-  if(state==='race'&&car.crashT<=0&&!car.air){
-    const sf=car.v/car.P.vmax,su=surfAt(car.s),r=(su==='gravel'?0.05:su==='snow'?0.035:0.01)*sf*sf;
-    if(r>0.001){const t=performance.now()*0.001;camera.position.y+=(Math.sin(t*41)*0.6+Math.sin(t*67.3)*0.4)*r;camera.position.x+=Math.sin(t*29.7+1.3)*r*0.5;}
-  }
 }
 fxReady=true;
 let audT=0;
