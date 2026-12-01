@@ -297,8 +297,8 @@ details.fr>summary::after{content:'›';flex:none;font-size:20px;color:#5a606b;t
 .dots{display:flex;gap:5px}.dots i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.18);transition:width .2s,background .2s}.dots i.on{width:16px;background:#ffd23f}
 .tracks{position:relative;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px 0;padding:4px 0 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch;grid-template-columns:none}
 .tracks::-webkit-scrollbar{display:none}
-.tracks::before,.tracks::after{content:'';flex:0 0 calc(15% - 12px)}.tracks.locked::before,.tracks.locked::after{flex-basis:6px}
-.tcard{flex:0 0 70%;scroll-snap-align:center;aspect-ratio:16/10;min-height:0;border:0;border-radius:22px;background:#191c23;opacity:.6;transform:scale(.92);transition:transform .25s,opacity .25s,box-shadow .25s;box-shadow:0 10px 30px -12px rgba(0,0,0,.7)}
+.tracks::before,.tracks::after{content:'';flex:0 0 calc(19% - 12px)}.tracks.locked::before,.tracks.locked::after{flex-basis:6px}
+.tcard{flex:0 0 62%;scroll-snap-align:center;aspect-ratio:16/10;min-height:0;border:0;border-radius:22px;background:#191c23;opacity:.6;transform:scale(.92);transition:transform .25s,opacity .25s,box-shadow .25s;box-shadow:0 10px 30px -12px rgba(0,0,0,.7)}
 .tcard:not([aria-pressed=true]) .tx,.tcard:not([aria-pressed=true]) .bt{opacity:0;transition:opacity .2s}
 .tcard[aria-pressed=true]{opacity:1;transform:none;box-shadow:0 0 0 2px #ffd23f,0 16px 40px -14px rgba(255,210,63,.35)}
 .tcard svg{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto}
@@ -3362,10 +3362,11 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='0.9.82';
+const APP_VERSION='0.9.83';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'1.12.2026',v:'0.9.82',items:[
+  {d:'1.12.2026',v:'0.9.83',items:[
+    'Ratojen ja autojen karusellikortit ovat hieman pienempiä, joten valikkoon mahtuu enemmän',
     'Kenian yleisö-EK Naivasha: iltahämärän superspecial järven rannalla, ja erikoisuutena Safari-rallin vesiläpiajo. Tie laskee joen pohjaan, vesi jarruttaa autoa ja roiskuu korkealle, ja yleisö hurraa rannoilla. Joessa seisoo flamingoja ja virtahepoja. Valomastot ja ajovalot valaisevat radan',
     'Uusi maa: Kenia! Soysambun erikoiskoe ajetaan Safari-rallin punaisella sorateillä savannilla auringonlaskussa. Matkan varrella akaasioita, termiittikekoja, kirahveja, gnuulauma ja safariautoja, ja katsojilla Kenian liput',
     'Vuorokaudenajat: Japanin Momiji-tōge ajetaan syysillan matalassa auringossa ja Ruotsin Vargåsen sinisenä talviaamuna. Yleisö-EK:t ajetaan illalla: Harjussa katulamput valaisevat sateisen kadun, Kirigaminella sumu hehkuu lämpimissä valoissa ja Karlstadissa valomastot valaisevat radan. Illalla autossa palavat ajovalot',
