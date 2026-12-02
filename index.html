@@ -364,7 +364,10 @@ section.camp .freeonly{display:none!important}
 .ccard[aria-pressed=true]{background:#262a34;color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35)}
 .cars.locked .ccard:not([aria-pressed=true]){opacity:.3;pointer-events:none}
 .carinfo{padding:6px 4px 0}
-.carsel .tcard{aspect-ratio:16/9}
+.carsel .tcard{aspect-ratio:16/6.2;border-radius:18px}
+.carsel .tcard .tx{padding:8px 12px;gap:3px}
+.carsel .tcard b{font-size:clamp(19px,5.4vw,23px)}
+.carsel .tcard.soon .soonlbl b{font-size:18px;padding:3px 14px}.carsel .tcard.soon .soonlbl small{display:none}
 .tcard span.tart{position:absolute;inset:0}
 .carpic{position:relative;aspect-ratio:16/8;border-radius:18px;overflow:hidden;margin:0 -4px 10px;background:#191c23;box-shadow:0 10px 30px -14px rgba(0,0,0,.8)}
 .carpic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
@@ -381,7 +384,7 @@ section.camp .freeonly{display:none!important}
 .mchip.got{color:#fff;border-color:rgba(255,210,63,.35);background:rgba(255,210,63,.07)}.mchip.got .md{opacity:1}
 .actions{margin-top:auto;position:sticky;bottom:-16px;z-index:2;margin-left:-18px;margin-right:-18px;padding:22px 18px 16px;background:linear-gradient(180deg,rgba(15,17,21,0),#0f1115 26%)}
 .actions .sec{margin-top:8px}
-@media (max-height:720px){.topbar{margin-bottom:6px}.topbar .logo{font-size:28px}.avatar{width:36px;height:36px}.lbl{margin:10px 2px 6px}.tcard{aspect-ratio:16/8}.carsel .tcard{aspect-ratio:16/7}.carinfo{display:grid;grid-template-columns:1fr;gap:0}.carinfo p{margin-bottom:4px}.bar{margin:3px 0}.mchip{padding:6px 9px}.actions{padding-top:16px}.cta{min-height:52px;padding:12px 20px}.actions .sec{min-height:42px;padding:8px 14px}}
+@media (max-height:720px){.topbar{margin-bottom:6px}.topbar .logo{font-size:28px}.avatar{width:36px;height:36px}.lbl{margin:10px 2px 6px}.tcard{aspect-ratio:16/8}.carsel .tcard{aspect-ratio:16/6}.carinfo{display:grid;grid-template-columns:1fr;gap:0}.carinfo p{margin-bottom:4px}.bar{margin:3px 0}.mchip{padding:6px 9px}.actions{padding-top:16px}.cta{min-height:52px;padding:12px 20px}.actions .sec{min-height:42px;padding:8px 14px}}
 .cta{background:linear-gradient(135deg,#ff6a3d,#e8322a);border-radius:18px;box-shadow:0 12px 30px -10px rgba(232,50,42,.7);font-size:20px;letter-spacing:.02em;transition:transform .1s}
 .cta:active{transform:scale(.98);box-shadow:0 6px 20px -10px rgba(232,50,42,.7)}
 .sec{background:#191c23;border:1px solid rgba(255,255,255,.1);border-radius:16px}
@@ -3417,10 +3420,9 @@ const CAR_ART={kupla:{src:'data:image/webp;base64,UklGRsSEAABXRUJQVlA4ILiEAAAwgQ
 function renderCars(){
   const el=$('cars'),sl=el.scrollLeft,keys=Object.keys(CARS);
   if(el.children.length===keys.length+1&&keys.every((k,i)=>el.children[i].dataset.c===k)){
-    keys.forEach((k,i)=>{const c=el.children[i],b=bestTime(trackId,k),bt=c.querySelector('.bt');c.setAttribute('aria-pressed',k===carId);
-      bt.className='bt'+(b==null?' none':'');bt.innerHTML=b==null?'Ei aikaa':md(medalFor(b,trackId,k))+fmt(b);});
+    keys.forEach((k,i)=>{el.children[i].setAttribute('aria-pressed',k===carId);});
   }else el.innerHTML=Object.entries(CARS).map(([k,c])=>{const a=CAR_ART[k],b=bestTime(trackId,k);
-    return `<button class="tcard" data-c="${k}" aria-pressed="${k===carId}" aria-label="${c.name}, ${c.tag}">${a?`<img class="tart" decoding="async" src="${a.src}" alt="" style="object-position:${a.pos}">`:`<span class="tart" style="background:${c.color}"></span>`}<span class="tshade"></span><span class="tx"><small class="chip">${c.tag}</small><b>${c.name}</b></span><span class="bt${b==null?' none':''}">${b==null?'Ei aikaa':md(medalFor(b,trackId,k))+fmt(b)}</span></button>`;}).join('')+SOON_CAR;
+    return `<button class="tcard" data-c="${k}" aria-pressed="${k===carId}" aria-label="${c.name}, ${c.tag}">${a?`<img class="tart" decoding="async" src="${a.src}" alt="" style="object-position:${a.pos}">`:`<span class="tart" style="background:${c.color}"></span>`}<span class="tshade"></span><span class="tx"><small class="chip">${c.tag}</small><b>${c.name}</b></span></button>`;}).join('')+SOON_CAR;
   el.scrollLeft=sl;
   $('cdots').innerHTML=Object.keys(CARS).map(k=>`<i class="${k===carId?'on':''}"></i>`).join('');
   const all=Object.values(CARS),c=CARS[carId];
@@ -3960,6 +3962,7 @@ const APP_VERSION='1.0.1';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
   {d:'2.12.2026',v:'1.0.1',items:[
+    'Autokortit matalammiksi ja ilman aikaa (paras aika näkyy ratakortissa), joten Aja-nappi ja toplista nousevat ylemmäs.',
     'Maaliintulossa kamera kiertää lähelle auton viereen ja pyörii hitaasti auton ympäri. Tulos jää näkyviin, ja napauttamalla pääsee valikkoon.',
     'Peli latautuu nopeammin: kuvat ja valikkomusiikki pakattu kevyemmiksi, tiedoston koko pieneni noin kolmanneksella.',
     'Ajon aikana oikeassa yläkulmassa on ✕-nappi, josta pääsee kesken ajon takaisin valikkoon (näppäimistöllä Esc).',
