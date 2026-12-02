@@ -987,8 +987,9 @@ const SS_DEF={
   // Cardiff: yleisö-EK katetulla stadionilla. Soraa stadionin lattialla, katsomot joka puolella, valot katon reunalla ja
   // isot screenit päädyissä. Erikoisuutena hyppyri: auto lentää yleisön edessä, ja kova vauhti kantaa pitkälle
   wales:{id:'walesyek',seed:19899,col:'#c8102e',col2:'#ffffff',text:'CYMRU',ads:[['SLADI','#ffd23f','#1b140e'],['CYMRU','#c8102e','#ffffff'],['CARDIFF','#1f8a3e','#ffffff'],['YMLAEN!','#ffffff','#c8102e'],['SLADI','#1b1d22','#ffd23f']],
-    hills:{knot:28,amp:0.4,bumps:0,bh:0.4,bw:8,jump:[121,8,0.7,0.7,0.05]},
-    extra:{name:'Wales Cardiff',ekName:'Cardiff',len:200,tight:0.6,straight:0.32,v:'1',grip:0.86,scenery:'stadium',flat:true,zones:null,rain:false,
+    hills:{knot:28,amp:0.4,bumps:0,bh:0.4,bw:8,jump:[117,8,0.7,0.7,0.05]},
+    // Ympäriajettava lenkki: lähtö ja maali samassa kohdassa katsomoiden edessä
+    extra:{name:'Wales Cardiff',ekName:'Cardiff',v:'2',loop:{kind:'ring',a:33.3,b:22.6,t0:1.5,h:[[0.11,3,4.12],[0.06,5,2.9],[0.07,7,5.87],[0.04,9,4.58]]},labels:['DECHRAU · DIWEDD','DIWEDD'],grip:0.86,scenery:'stadium',flat:true,zones:null,rain:false,
       road:'#8a7258',grass:'#7d6a54',speck:['rgba(40,30,20,.22)','rgba(150,130,100,.16)'],shoulderA:'#6e5c48',shoulderB:'#6e5c48',
       sky:'#16181e',fog:[90,200],sunI:1.5,sun:0xfff4e4,sunDir:[4,30,6],hemiSky:0xe8e4dc,hemiGround:0x8a7a66,hemiI:1.6,night:'#fff1d8'}}
 };
@@ -1067,7 +1068,9 @@ function bridgeParts(){
   flushStatic();
 }
 function genLoop(th){
-  const o=th.loop,P=t=>[o.a*Math.sin(t)+o.w*Math.sin(3*t),o.b*Math.sin(t)*Math.cos(t)+o.w2*Math.sin(4*t)];
+  // kind 'ring' (Cardiff): suljettu mutkitteleva lenkki, joka ei risteä itseään. Säde vaihtelee kulman mukaan (h = [voimakkuus, taajuus, vaihe])
+  const o=th.loop,P=o.kind==='ring'?(t=>{let r=1;for(const[am,k,ph]of o.h)r+=am*Math.sin(k*t+ph);return[o.a*r*Math.cos(t),-o.b*r*Math.sin(t)];})
+    :(t=>[o.a*Math.sin(t)+o.w*Math.sin(3*t),o.b*Math.sin(t)*Math.cos(t)+o.w2*Math.sin(4*t)]);
   let lap=0,[px,pz]=P(0);for(let k=1;k<=2000;k++){const[x,z]=P(k/2000*Math.PI*2);lap+=Math.hypot(x-px,z-pz);px=x;pz=z;}
   const pts=[],x0=P(o.t0);let len=0,t=o.t0,last=x0;pts.push(new THREE.Vector3(x0[0],0,x0[1]));
   const dt=Math.PI*2/4000;let acc=0;
@@ -1086,7 +1089,7 @@ function genHeights(th){
   // Pintavyöhykkeet (Monte Carlo): jää- ja lumiosuudet omalla pidollaan, [alku, loppu, pito] matkoina
   ZN=th.zones?th.zones.map(z=>[START+(FIN-START)*z[0],START+(FIN-START)*z[1],z[2]]):null;
   SPL0=-1;SPL1=-1;if(th.hills&&th.hills.dip){const sd=START+(FIN-START)*th.hills.dip[0];SPL0=sd-3.2;SPL1=sd+3.2;}
-  if(th.loop){let bd=1e9;const gap=Math.floor(N/4),lim=Math.floor(LAPEND/DS);
+  if(th.loop&&th.loop.kind!=='ring'){let bd=1e9;const gap=Math.floor(N/4),lim=Math.floor(LAPEND/DS);
     for(let i=Math.floor((START+15)/DS);i<lim;i+=2)for(let j=i+gap;j<lim;j+=2){const dx=SP[i].x-SP[j].x,dz=SP[i].z-SP[j].z,d=dx*dx+dz*dz;if(d<bd){bd=d;BR1=i*DS;BR2=j*DS;}}}
   if(!HY)return;
   const H=th.hills,T=mulberry32(th.seed*131+7),K=H.knot,nk=Math.ceil(L/K)+4,kn=[];
@@ -3234,7 +3237,7 @@ const MEDAL_REF={
   ruotsiyek:{kupla:[28.21,27.41,26.26],coupe:[27.04,26.13,25.09],urheilu:[25.37,24.48,23.33]},   // Karlstad-kahdeksikko (v:'2')
   keniayek:{kupla:[34.85,33.02,31.33],coupe:[33.88,32.01,30.34],urheilu:[31.77,30.01,28.26]},   // Naivasha vesiläpiajolla (v:'1')
   monteyek:{kupla:[29.67,28.50,27.24],coupe:[28.77,27.43,26.06],urheilu:[27.05,25.77,24.29]},   // Monaco, kasinoaukion mukulakivet (v:'1')
-  walesyek:{kupla:[32.67,30.64,28.55],coupe:[32.15,30.06,27.75],urheilu:[30.44,28.46,25.96]}   // Cardiffin stadion hyppyrillä (v:'1'); kuplan kulta tasattu, botti ajoi sen poikkeuksellisen kovaa
+  walesyek:{kupla:[26.77,25.15,23.50],coupe:[26.35,24.61,22.38],urheilu:[24.96,23.30,20.94]}   // Cardiffin stadion, ympäriajettava lenkki hyppyrillä (v:'2'); kuplan kulta tasattu, botti ajoi sen poikkeuksellisen kovaa
 };
 const MEDALS=['bronze','silver','gold'],MEDAL_NAME={bronze:'pronssi',silver:'hopea',gold:'kulta'};
 // Lähtövalojen etu (täydellinen lähtö vs. kaasu vasta vihreällä), mitattu simulaatiolla. Kulta olettaa täydellisen lähdön,
@@ -3846,7 +3849,7 @@ const APP_VERSION='0.9.99';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
   {d:'2.12.2026',v:'0.9.99',items:[
-    'Walesin yleisö-EK: Cardiff! Ajetaan katetulla stadionilla soralla katsomoiden keskellä. Erikoisuutena hyppyri, jolta auto lentää pitkälle yleisön edessä. Uusi saavutus: Stadionin sankari.',
+    'Walesin yleisö-EK: Cardiff! Ympäriajettava lenkki katetulla stadionilla soralla katsomoiden keskellä, lähtö ja maali samassa kohdassa. Erikoisuutena hyppyri, jolta auto lentää pitkälle yleisön edessä. Uusi saavutus: Stadionin sankari.',
     'Monte Carlon yleisö-EK: Monaco! Satamakatujen rata yöllä punavalkoisten reunakivetysten välissä, palmuja, jahteja ja kasino. Kasinoaukiolla ajetaan mukulakivillä, joilla pito heikkenee hieman. Sataman yllä paukkuu ilotulitus, ja maaliin tultaessa taivas räjähtää värikkääksi. Uusi saavutus: Ilotulitus satamassa.',
     '7 uutta saavutusta: Penkkaratsastaja, Valot päälle, Jäätanssija, Mutapaini, Erikoismies, Kultaa joka maasta ja Kaikki luokat.',
     'Uusi maa: Wales! Sweet Lamb ajetaan sumuisessa ja sateisessa havumetsässä kapealla soralla. Erikoisuutena mutalammikot, joissa pito heikkenee ja renkaista roiskuu mutaa. Matkan varrella kiviaitoja, lammaslaitumia, hakkuuaukeita ja valkoisia maatiloja. Mukana myös uusi saavutus Punainen lohikäärme',
