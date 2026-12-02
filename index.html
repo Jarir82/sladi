@@ -3445,10 +3445,18 @@ function audioInit(){
   // Tunnelin kaiku: moottorin ääni viiveellä ja takaisinkytkennällä
   const echoIn=AC.createGain();echoIn.gain.value=0;const dl=AC.createDelay(0.5);dl.delayTime.value=0.085;const fb=AC.createGain();fb.gain.value=0.42;const elp=AC.createBiquadFilter();elp.type='lowpass';elp.frequency.value=1800;
   echoIn.connect(dl);dl.connect(elp);elp.connect(fb);fb.connect(dl);elp.connect(master);
-  am.connect(ws);ws.connect(ef);ef.connect(body);body.connect(eg);eg.connect(master);eg.connect(echoIn);
+  // Puhelimen kaiutin ei toista alle ~150 Hz:n ääniä, joten moottorin luonne tuodaan keskitaajuuksille:
+  // "murina" 200–300 Hz:n kohdalle, "rätinä" 1–2 kHz:lle ja pakoputken räksytys kohinasta sytytystahdissa
+  const growl=AC.createBiquadFilter();growl.type='peaking';growl.frequency.value=240;growl.Q.value=1.1;growl.gain.value=6;
+  const pres=AC.createBiquadFilter();pres.type='peaking';pres.frequency.value=1300;pres.Q.value=0.9;pres.gain.value=5;
+  am.connect(ws);ws.connect(ef);ef.connect(body);body.connect(growl);growl.connect(pres);pres.connect(eg);eg.connect(master);eg.connect(echoIn);
   // Pakoputken kohina kaasulla
   // Yksi yhteinen kohinalähde kaikille kohinaäänille (pakoputki, renkaat, vierintä, tuuli, sade): kevyempi puhelimelle
   const nsrc=AC.createBufferSource();nsrc.buffer=buf;nsrc.loop=true;
+  // Räksytys: kohina kaistanpäästön läpi, voimakkuus sykkii sytytystaajuudella (rallimoottorin karhea ääni)
+  const rspF=AC.createBiquadFilter();rspF.type='bandpass';rspF.frequency.value=1100;rspF.Q.value=1.3;
+  const rspAM=AC.createGain();rspAM.gain.value=0.5;const rspL=AC.createOscillator();rspL.type='square';const rspLG=AC.createGain();rspLG.gain.value=0.5;rspL.connect(rspLG);rspLG.connect(rspAM.gain);
+  const rspG=AC.createGain();rspG.gain.value=0;nsrc.connect(rspF);rspF.connect(rspAM);rspAM.connect(rspG);rspG.connect(master);rspL.start();
   const xf=AC.createBiquadFilter();xf.type='bandpass';xf.frequency.value=500;xf.Q.value=0.8;
   const xg=AC.createGain();xg.gain.value=0;nsrc.connect(xf);xf.connect(xg);xg.connect(master);
   // Turbo (A-ryhmä): korkea vihellys kierrosten ja kaasun mukaan
@@ -3467,7 +3475,7 @@ function audioInit(){
   const windG=AC.createGain();windG.gain.value=0;nsrc.connect(windF);windF.connect(windG);windG.connect(master);
   const rainH=AC.createBiquadFilter();rainH.type='highpass';rainH.frequency.value=1800;const rainL=AC.createBiquadFilter();rainL.type='lowpass';rainL.frequency.value=7000;
   const rainG=AC.createGain();rainG.gain.value=0;nsrc.connect(rainH);rainH.connect(rainL);rainL.connect(rainG);rainG.connect(master);
-  snd={echoIn,master,o1,o2,o3,lfo,lfoG,ws,ef,body,eg,xf,xg,tb,tg,sf,sg,rg,buf,car:null,gear:1,lastGas:false,popT:0,rollF,rollG,windF,windG,rainG,wasAir:false,cheerT:0};
+  snd={rspF,rspL,rspG,growl,pres,limT:0,echoIn,master,o1,o2,o3,lfo,lfoG,ws,ef,body,eg,xf,xg,tb,tg,sf,sg,rg,buf,car:null,gear:1,lastGas:false,popT:0,rollF,rollG,windF,windG,rainG,wasAir:false,cheerT:0};
   musicInit();
 }
 // Säröttimen käyrä: suurempi k = karheampi ääni
@@ -3541,9 +3549,9 @@ function rearEdge(){const p=sample(car.s),ch=Math.cos(car.h),sh=Math.sin(car.h),
 let curbT=0;
 // Autokohtainen moottoriääni: base = perustaajuus (Hz), drive = särö, am = sytytyspulssien voimakkuus, cut = suotimen avautuminen, turbo
 const ENGINE={
-  kupla:{base:30,span:3.0,drive:2.2,am:0.32,cut:1500,body:9,turbo:false,gears:4},
-  coupe:{base:36,span:3.6,drive:3.2,am:0.14,cut:2600,body:6,turbo:false,gears:5},
-  urheilu:{base:40,span:3.9,drive:4.2,am:0.08,cut:3400,body:7,turbo:true,gears:5}
+  kupla:{base:30,span:3.0,drive:3.0,am:0.32,cut:2000,body:9,turbo:false,gears:4,rasp:0.05,rf:900},
+  coupe:{base:36,span:3.6,drive:4.2,am:0.16,cut:3200,body:6,turbo:false,gears:5,rasp:0.08,rf:1200},
+  urheilu:{base:40,span:3.9,drive:5.5,am:0.1,cut:4200,body:7,turbo:true,gears:5,rasp:0.1,rf:1500}
 };
 // Vaihteet: nopeus jaetaan vaihteisiin, kierrokset nousevat vaihteen sisällä ja putoavat vaihtaessa
 function engineRpm(r,gears){
@@ -3577,21 +3585,25 @@ function updateAudio(dt){
   else if(car.crashT>0)rpm=0.12;
   else{const e=engineRpm(car.v/car.P.vmax,E.gears);rpm=car.v<0.3?0.12:e.rpm;gear=e.gear;if(car.air&&gas)rpm=Math.min(1,rpm+0.2);}   // ilmassa renkaat pyörähtävät vapaasti
   // Vaihteen vaihto: lyhyt katko ja paukahdus
-  if(state==='race'&&gear>snd.gear&&on){snd.eg.gain.setTargetAtTime(0.04,t,0.012);burst(t+0.02,0.07,900,'lowpass',0.35);}
+  if(state==='race'&&gear>snd.gear&&on){snd.eg.gain.setTargetAtTime(0.03,t,0.01);burst(t+0.02,0.09,800,'lowpass',0.5);if(E.turbo)burst(t+0.03,0.25,3000,'highpass',0.16);}
   snd.gear=gear;
   const thr=gas?1:0;
   const f=E.base*(1+rpm*E.span);
   snd.o1.frequency.setTargetAtTime(f,t,0.03);snd.o2.frequency.setTargetAtTime(f*0.5,t,0.03);snd.o3.frequency.setTargetAtTime(f*1.007,t,0.03);snd.lfo.frequency.setTargetAtTime(f*0.5,t,0.03);
-  snd.ef.frequency.setTargetAtTime(260+E.cut*(0.25+0.75*rpm)*(gas?1:0.55),t,0.05);
-  const lvl=on&&car.crashT===0?(0.13+0.12*rpm+(gas?0.09:0)):0;
-  snd.eg.gain.setTargetAtTime(lvl,t+0.06,0.06);
+  snd.ef.frequency.setTargetAtTime(380+E.cut*(0.3+0.7*rpm)*(gas?1:0.6),t,0.05);
+  const lim=on&&gas&&state==='count'&&rpm>0.95;   // lähtövaloissa liian kovilla kierroksilla moottori pomppii rajoittimessa
+  let lvl=on&&car.crashT===0?(0.19+0.17*rpm+(gas?0.13:0)):0;
+  if(lim){snd.limT+=dt;if(Math.floor(snd.limT/0.055)%2)lvl*=0.35;}else snd.limT=0;
+  snd.eg.gain.setTargetAtTime(lvl,t+0.02,lim?0.008:0.05);
+  snd.rspF.frequency.setTargetAtTime(E.rf*(0.7+0.8*rpm),t,0.06);snd.rspL.frequency.setTargetAtTime(f*0.5,t,0.03);
+  snd.rspG.gain.setTargetAtTime(on&&car.crashT===0?E.rasp*(gas?0.6+0.8*rpm:0.25):0,t,0.06);
   snd.xf.frequency.setTargetAtTime(350+rpm*900,t,0.08);
-  snd.xg.gain.setTargetAtTime(on&&car.crashT===0?(gas?0.05+0.06*rpm:0.012):0,t,0.08);
+  snd.xg.gain.setTargetAtTime(on&&car.crashT===0?(gas?0.07+0.09*rpm:0.015):0,t,0.08);
   if(E.turbo){snd.tb.frequency.setTargetAtTime(1800+rpm*4200,t,0.15);snd.tg.gain.setTargetAtTime(on&&gas?0.012+0.03*rpm*rpm:0,t,gas?0.25:0.05);}
   else snd.tg.gain.setTargetAtTime(0,t,0.05);
   // Kaasun nosto korkeilla kierroksilla: pakoputki paukkuu (rallin tunnusääni), turboautolla myös puhallus
   if(on&&snd.lastGas&&!gas&&rpm>0.55&&state==='race'){
-    const n=2+Math.floor(Math.random()*4);for(let i=0;i<n;i++)burst(t+0.05+i*(0.06+Math.random()*0.09),0.05+Math.random()*0.04,700+Math.random()*500,'lowpass',0.28+Math.random()*0.25);
+    const n=3+Math.floor(Math.random()*5);for(let i=0;i<n;i++){const w=t+0.05+i*(0.05+Math.random()*0.09);burst(w,0.05+Math.random()*0.05,600+Math.random()*700,'lowpass',0.4+Math.random()*0.3);if(Math.random()<0.5)burst(w+0.01,0.03,2400,'bandpass',0.15);}
     if(E.turbo)burst(t,0.35,2600,'highpass',0.12);
   }
   snd.lastGas=gas;
@@ -3916,6 +3928,7 @@ const APP_VERSION='1.0.1';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
   {d:'2.12.2026',v:'1.0.1',items:[
+    'Moottorin ääni täyteläisemmäksi: murinaa ja karheaa räksytystä taajuuksille, jotka puhelimen kaiutin toistaa, kovemmat pakoputken paukut, kierrosrajoitin lähdössä ja selvempi vaihteenvaihto.',
     'Autovalikossa kurkistus tulevaan: uusi auto on tulossa.',
     'Profiilissa Saavutukset ja Parhaat ajat ovat nyt avattavia osioita, joten ne eivät vie tilaa. Otsikossa näkyy edistyminen.',
     'Harjun kaupunkiosuus väljemmäksi: vähemmän kerrostaloja, enemmän omakotitaloja, koivuja, mäntyjä ja nurmea.',
