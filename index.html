@@ -211,7 +211,7 @@ details.fr>summary::after{content:'›';flex:none;font-size:20px;color:#5a606b;t
 section.camp .freeonly{display:none!important}
 .campv{padding:6px 0 4px}.campv h3{margin:10px 2px 6px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#6f7682}
 .cintro{padding:14px;border-radius:16px;background:linear-gradient(135deg,#232733,#171a21);border:1px solid rgba(255,255,255,.08)}.cintro b{display:block;font-size:20px;font-weight:800;margin-bottom:4px}.cintro p{margin:0;font-size:13px;color:#b8bec9;line-height:1.45}
-.ccls{display:grid;gap:8px;margin-top:10px}.ccls button{display:flex;align-items:center;justify-content:space-between;width:100%;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.1);background:#1b1e26;color:#fff;font:700 15px Rubik,sans-serif;cursor:pointer;text-align:left}.ccls button small{font-size:11.5px;font-weight:600;color:#8d94a1}.ccls button em{font-style:normal;font-size:11px;color:#ffd23f}
+.ccls{display:grid;gap:8px;margin-top:10px}.ccls button{display:flex;align-items:center;justify-content:space-between;width:100%;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.1);background:#1b1e26;color:#fff;font:700 15px Rubik,sans-serif;cursor:pointer;text-align:left}.ccls button.lock{opacity:.5;cursor:default}.ccls button small{font-size:11.5px;font-weight:600;color:#8d94a1}.ccls button em{font-style:normal;font-size:11px;color:#ffd23f}
 .crl{display:flex;gap:6px}.crl span{flex:1;padding:7px 4px;border-radius:10px;background:rgba(255,255,255,.05);text-align:center;font-size:11.5px;font-weight:700;color:#8d94a1;border:1px solid transparent}.crl span.now{border-color:#ffd23f;color:#fff}.crl span.ok{color:#3ddc6a}
 .crally{margin-top:8px;padding:10px 12px;border-radius:14px;background:#171a21;border:1px solid rgba(255,255,255,.07)}.crally .rh{display:flex;justify-content:space-between;align-items:baseline;font-weight:800;font-size:15px}.crally .rh small{font-size:11px;color:#8d94a1;font-weight:600}
 .cek{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid rgba(255,255,255,.06);font-size:13px}.cek:first-of-type{border-top:0}.cek b{font-variant-numeric:tabular-nums}.cek .nx{color:#ffd23f;font-weight:700}.cek .wt{color:#5a606b}
@@ -2672,7 +2672,7 @@ function updateSmoke(dt){
   // Vesiläpiajo: renkaista nousee korkea vesiroiske, ja ensimmäisestä kosketuksesta kuuluu loiskahdus
   const inW=SPL0>=0&&car.crashT===0&&(state==='race'||state==='done')&&car.s>SPL0-0.4&&car.s<SPL1;
   if(inW&&car.v>1){
-    if(!wasWet){splashSnd(Math.min(1,car.v/9));buzz([60]);if(car.v>5)cheer(0.35,1.6);}
+    if(!wasWet){splashSnd(Math.min(1,car.v/9));if(car.v>7)addStat('splash');buzz([60]);if(car.v>5)cheer(0.35,1.6);}
     spAcc+=dt*60*Math.min(1,car.v/8)*GFX[gfxLevel].smoke;const sh=Math.sin(car.h),ch=Math.cos(car.h);
     while(spAcc>=1){spAcc-=1;for(const side of[-1,1]){const lx=side*0.42*CS,lz=(Math.random()-.3)*0.6*CS;emitSmoke(car.x+lx*ch+lz*sh,car.z-lx*sh+lz*ch,0.9,Math.random()<.5?'#e9f3f6':'#c9dbe0',2.2);}}
   }else spAcc=0;
@@ -2693,17 +2693,20 @@ function startRace(){
   if(typeof fxReset==='function')fxReset();
   if(!duelUseTry())return;
   if(state==='race')addStat('dist',Math.max(0,car.s-START));addStat('runs');
-  runCrashed=false;resetCar();clearSkids();clearSmoke();splits=[];rec=[];lastCode=-1;acc=0;finalTime=0;
+  runCrashed=false;airSteps=0;airCounted=false;resetCar();clearSkids();clearSmoke();splits=[];rec=[];lastCode=-1;acc=0;finalTime=0;
   bestGhost=best?simulate(best.inputs).frames:null;
   $('shareBox').hidden=true;
   state='count';litShown=-1;$('menu').classList.add('hide');$('laps').textContent='';
 }
 function currentCode(){const g=keyIn.gas||touchIn.gas,b=keyIn.brake||touchIn.brake;return(g?1:0)|(b?2:0);}
-const mainHooks={launch:q=>showLaunch(q),crash:()=>{setCount('ULOS!');addStat('crashes');runCrashed=true;if(fxReady)shake=1;},respawn:()=>setCount(''),checkpoint:(t,i)=>checkpoint(t,i),finish:t=>finish(t)};
+const mainHooks={launch:q=>{showLaunch(q);if(q===3)addStat('perfLaunch');},crash:()=>{setCount('ULOS!');addStat('crashes');runCrashed=true;if(fxReady)shake=1;},respawn:()=>setCount(''),checkpoint:(t,i)=>checkpoint(t,i),finish:t=>finish(t)};
+let airSteps=0,airCounted=false;
 function physics(){
   const code=currentCode();
   if(code!==lastCode){rec.push([car.steps,code]);lastCode=code;}   // tallennetaan vain painallusten muutokset
   simStep(car,code,mainHooks);
+  // Pitkä lento (yli 0,4 s ilmassa) lasketaan saavutukseen kerran ajoa kohden
+  if(car.air&&car.crashT===0){airSteps++;if(airSteps===24&&!airCounted){airCounted=true;addStat('airLong');}}else airSteps=0;
   addSkids(code&2);
 }
 function checkpoint(t,i){
@@ -3337,7 +3340,7 @@ addEventListener('hashchange',parseChallenge);
 // ---------- Välilehdet, tilastot, haasteiden historia ja kaverit ----------
 function loadJSON(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v;}catch(e){return d;}}
 function saveJSON(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
-const stats=Object.assign({runs:0,finishes:0,crashes:0,dist:0,clean:0,bigPb:0,night:0,streak:0,bestStreak:0,lastDay:'',bestRank:0,bestRankN:0,titles:0,podiums:0},loadJSON('poytaralli-stats',{}));
+const stats=Object.assign({runs:0,finishes:0,crashes:0,dist:0,clean:0,bigPb:0,night:0,streak:0,bestStreak:0,lastDay:'',bestRank:0,bestRankN:0,titles:0,podiums:0,t_kupla:0,t_coupe:0,t_urheilu:0,perfLaunch:0,airLong:0,morning:0,seasons:0,splash:0},loadJSON('poytaralli-stats',{}));
 function addStat(k,v=1){stats[k]+=v;saveJSON('poytaralli-stats',stats);try{progPush();}catch(e){}}
 const tabBtns=[...document.querySelectorAll('.tabbar button')];
 function showTab(t){
@@ -3416,10 +3419,12 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='0.9.88';
+const APP_VERSION='0.9.90';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'2.12.2026',v:'0.9.88',items:[
+  {d:'2.12.2026',v:'0.9.90',items:[
+    '16 uutta saavutusta: maakohtaiset kultasaavutukset (Japani, Suomi, Ruotsi, Kenia), Kultakuume, Täydellinen lähtö ja Salamalähtö, Lentävä suomalainen, Märkä keli, Aamuvirkku, Viikko putkeen, Kilometritehdas, Porukka kasaan sekä MM-kauden Kausi takana ja Huipulla',
+    'MM-kauden luokat avautuvat järjestyksessä: F-ryhmä aukeaa, kun voitat kauden Historicilla, ja A-ryhmä, kun voitat kauden F-ryhmällä. Mestaruudet tallentuvat pilveen',
     'Uusi pelitila: MM-kausi! Aja-välilehden yläosasta valitaan Vapaa ajo tai MM-kausi. Kaudella ajetaan ralli jokaisessa maassa seitsemää kuljettajaa vastaan, jokainen EK kerran, ja pisteet jaetaan MM-rallin tapaan. Kolme vaikeustasoa luokan mukaan sekä uudet saavutukset Palkintopallilla, Maailmanmestari ja Dynastia',
     'Profiilin Parhaat ajat -taulukko mahtuu nyt puhelimen leveyteen: erikoiskokeen nimi on omalla rivillään ja ajat sen alla kolmessa sarakkeessa. Maan otsikossa palkki näyttää mitalien edistymisen',
     'Ratakortin vasemmassa yläkulmassa näkyvät valitun auton mitalit (pronssi, hopea, kulta). Valikon yläosa on tiiviimpi',
@@ -3612,7 +3617,12 @@ function rallyStanding(ri,upto){
 }
 function champStanding(){return campDrivers().map(d=>({d,p:season.pts[d.me?'me':d.n]||0})).sort((a,b)=>b.p-a.p||(a.d.me?-1:1));}
 function campStageNow(){if(!season||season.done)return null;const R=campRallies()[season.rally];return R?R.st[season.stage]:null;}
-function campNew(car){season={car,seed:(Math.random()*2147483647)|0,rally:0,stage:0,times:{},pts:{},res:[],done:false,running:null};campSave();campSync();}
+// Kausi päättyy: mestaruus kirjataan luokan mukaan (avaa seuraavan luokan ja tallentuu pilveen tilastojen mukana)
+function campFinish(){addStat('seasons');season.done=true;season.final=champStanding().findIndex(x=>x.d.me)+1;if(season.final===1){addStat('titles');if(('t_'+season.car)in stats)addStat('t_'+season.car);}}
+// Luokat avautuvat järjestyksessä: seuraava luokka vaatii mestaruuden edellisellä
+const CLASS_ORDER=Object.keys(CARS);
+function classOpen(k){const i=CLASS_ORDER.indexOf(k);return i<=0||(stats['t_'+CLASS_ORDER[i-1]]||0)>0;}
+function campNew(car){if(!classOpen(car))return;season={car,seed:(Math.random()*2147483647)|0,rally:0,stage:0,times:{},pts:{},res:[],done:false,running:null};campSave();campSync();}
 function campStart(){
   const t=campStageNow();if(!t||state==='count'||state==='race')return;
   if(season.car!==carId)selectCar(season.car);if(t!==trackId)selectTrack(t);
@@ -3639,7 +3649,7 @@ function campStageDone(total){
     if(myP<=3)addStat('podiums');
     html+=`Rallin tulos: <b>${myP}. sija</b> · +${CPTS[myP-1]||0} pistettä</div>`;
     season.rally++;season.stage=0;
-    if(season.rally>=campRallies().length){season.done=true;const cp=champStanding().findIndex(x=>x.d.me)+1;season.final=cp;if(cp===1)addStat('titles');}
+    if(season.rally>=campRallies().length)campFinish();
   }
   season.lastShown=true;campSave();
   $('result').insertAdjacentHTML('afterbegin',html);
@@ -3654,7 +3664,7 @@ function campCheckAbort(){
   if(season.stage<R.st.length-1)season.stage++;
   else{const pos=rallyStanding(season.rally,R.st.length),myP=pos.findIndex(x=>x.d.me)+1;
     pos.forEach((x,i)=>{const k=x.d.me?'me':x.d.n;season.pts[k]=(season.pts[k]||0)+(CPTS[i]||0);});season.res.push(myP);
-    season.rally++;season.stage=0;if(season.rally>=campRallies().length){season.done=true;season.final=champStanding().findIndex(x=>x.d.me)+1;if(season.final===1)addStat('titles');}}
+    season.rally++;season.stage=0;if(season.rally>=campRallies().length)campFinish();}
   campSave();
 }
 function setMode(m){
@@ -3685,7 +3695,9 @@ function campRender(){
   const el=$('campView');if(!el)return;
   if(!season){
     el.innerHTML=`<div class="cintro"><b>MM-kausi</b><p>Aja kausi: yksi ralli jokaisessa maassa, ralleissa maan kaikki erikoiskokeet peräkkäin. Jokainen EK ajetaan kerran, ja rallin tulos on EK-aikojen summa. Kisaat seitsemää kuljettajaa vastaan, ja pisteet jaetaan MM-rallin tapaan 25–18–15–12–10–8–6–4.</p></div>
-      <h3>Valitse luokka</h3><div class="ccls">${Object.entries(CARS).map(([k,c],i)=>`<button type="button" data-car="${k}"><span>${esc(c.name)}<br><small>${esc(c.tag)}</small></span><em>${['Helppo','Keskitaso','Vaativa'][i]||''}${stats.titles&&loadJSON('sladi-titles',{})[k]?' · 🏆':''}</em></button>`).join('')}</div>`;
+      <h3>Valitse luokka</h3><div class="ccls">${Object.entries(CARS).map(([k,c],i)=>{const open=classOpen(k),tt=stats['t_'+k]||0,prev=CARS[CLASS_ORDER[i-1]];
+      return open?`<button type="button" data-car="${k}"><span>${esc(c.name)}<br><small>${esc(c.tag)}</small></span><em>${['Helppo','Keskitaso','Vaativa'][i]||''}${tt?' · 🏆'+(tt>1?'×'+tt:''):''}</em></button>`
+        :`<button type="button" class="lock" disabled><span>🔒 ${esc(c.name)}<br><small>Voita MM-kausi luokassa ${esc(prev?prev.name:'')}</small></span><em>${['Helppo','Keskitaso','Vaativa'][i]||''}</em></button>`;}).join('')}</div>`;
     return;
   }
   const RL=campRallies(),cs=champStanding(),myC=cs.findIndex(x=>x.d.me)+1;
@@ -3694,7 +3706,7 @@ function campRender(){
   let body='';
   if(season.done){
     const p=season.final||myC;
-    body=`<div class="champ"><div class="big">${p===1?'🏆':p<=3?'🏅':'🏁'}</div><b>${p===1?'Maailmanmestari!':p+'. sija mestaruussarjassa'}</b><p>${esc(carName(season.car))} · ${cs[myC-1].p} pistettä</p></div>
+    body=`<div class="champ"><div class="big">${p===1?'🏆':p<=3?'🏅':'🏁'}</div><b>${p===1?'Maailmanmestari!':p+'. sija mestaruussarjassa'}</b><p>${esc(carName(season.car))} · ${cs[myC-1].p} pistettä</p>${p===1&&CLASS_ORDER[CLASS_ORDER.indexOf(season.car)+1]?`<p style="margin-top:6px;color:#ffd23f;font-weight:700">Uusi luokka avattu: ${esc(carName(CLASS_ORDER[CLASS_ORDER.indexOf(season.car)+1]))}</p>`:''}</div>
       <h3>Lopputulokset</h3>${table(cs,x=>x.p+' p')}
       <div class="ccls"><button type="button" data-new="1"><span>Uusi kausi</span><em>Valitse luokka</em></button></div>`;
   }else{
@@ -3713,7 +3725,6 @@ $('campView').addEventListener('click',e=>{
   if(e.target.closest('[data-new]')){season=null;campSave();localStorage.removeItem(SEASON_K);campSync();return;}
   if(e.target.closest('[data-quit]')){
     if(season&&!season.done&&!confirm('Lopetetaanko kausi? Kauden tulokset menetetään.'))return;
-    if(season&&season.done&&season.final===1){const tt=loadJSON('sladi-titles',{});tt[season.car]=(tt[season.car]||0)+1;saveJSON('sladi-titles',tt);}
     season=null;try{localStorage.removeItem(SEASON_K);}catch(err){}$('result').innerHTML='';campSync();
   }
 });
@@ -3735,12 +3746,17 @@ function achCtx(){
   let hosted=0,wins=0;const fr={};
   for(const d of loadDuels()){if(d.role==='host'&&d.status!=='cancelled')hosted++;if(d.status==='done'){if(duelOutcome(d)==='win')wins++;const k=d.oppId||(d.opp?'n:'+d.opp:'');if(k)fr[k]=1;}}
   let linked=false;try{linked=isLinked();}catch(e){}
-  return{T:tids.length,C:cids.length,golds,pts,combos,tracksDone,carsDone,trackAllGold,hosted,wins,friends:Object.keys(fr).length,linked};
+  // Maakohtaiset: kuinka monelta maan EK:lta on kulta millä tahansa autolla
+  const cg={};for(const cn of COUNTRIES){const st=stagesOf(cn);cg[cn]=[st.filter(t=>cids.some(c=>medalFor(bestTime(t,c),t,c)==='gold')).length,st.length];}
+  let invited=0;try{invited=loadJSON(FRIENDS,[]).length;}catch(e){}
+  return{cg,invited,T:tids.length,C:cids.length,golds,pts,combos,tracksDone,carsDone,trackAllGold,hosted,wins,friends:Object.keys(fr).length,linked};
 }
 // [id, kuvake, nimi, kuvaus, (ctx)=>[nykyinen, tavoite]]
 const ACH=[
   ['maali','🏁','Ensimmäinen maali','Aja ensimmäinen ajo maaliin',x=>[stats.finishes,1]],
-  ['mmpodium','🥉','Palkintopallilla','Sijoitu MM-kauden rallissa kolmen parhaan joukkoon',x=>[stats.podiums,1]],
+  ['mmpodium','🥉','Rallin palkintopalli','Sijoitu MM-kauden rallissa kolmen parhaan joukkoon',x=>[stats.podiums,1]],
+  ['kausi','📋','Kausi takana','Aja MM-kausi loppuun',x=>[stats.seasons,1]],
+  ['mestariA','🏎️','Huipulla','Voita MM-kausi A-ryhmällä',x=>[stats.t_urheilu,1]],
   ['mestari','🏆','Maailmanmestari','Voita MM-kausi',x=>[stats.titles,1]],
   ['mestari3','👑','Dynastia','Voita kolme MM-kautta',x=>[stats.titles,3]],
   ['puhdas','✨','Puhdas suoritus','Aja maaliin ilman ulosajoa',x=>[stats.clean,1]],
@@ -3752,16 +3768,29 @@ const ACH=[
   ['harppaus','🚀','Iso harppaus','Paranna ennätystä yli sekunnilla kerralla',x=>[stats.bigPb,1]],
   ['putki3','📅','Joka päivä radalla','Aja maaliin 3 päivänä peräkkäin',x=>[stats.bestStreak,3]],
   ['yo','🌙','Yöajaja','Aja maaliin keskiyön ja kello 5 välillä',x=>[stats.night,1]],
+  ['aamu','🌅','Aamuvirkku','Aja maaliin kello 5 ja 7 välillä',x=>[stats.morning,1]],
+  ['putki7','📆','Viikko putkeen','Aja maaliin 7 päivänä peräkkäin',x=>[stats.bestStreak,7]],
+  ['km100','🌍','Kilometritehdas','Aja yhteensä 100 km',x=>[Math.floor(stats.dist/1000),100]],
+  ['lahto','🚦','Täydellinen lähtö','Osu lähdössä täydelliseen kierroslukuun',x=>[stats.perfLaunch,1]],
+  ['lahto25','⚡','Salamalähtö','25 täydellistä lähtöä',x=>[stats.perfLaunch,25]],
+  ['lento','🦅','Lentävä suomalainen','Lennä mäen harjalta yli 0,4 sekuntia',x=>[stats.airLong,1]],
+  ['splash','💦','Märkä keli','Aja Naivashan vesiläpiajo kovaa',x=>[stats.splash,1]],
   ['radat','🗺️','Maailmanmatkaaja','Aja maaliin jokaisella radalla',x=>[x.tracksDone,x.T]],
   ['autot','🚗','Autonvaihtaja','Aja maaliin jokaisella autolla',x=>[x.carsDone,x.C]],
   ['kulta1','🥇','Ensimmäinen kulta','Ansaitse kultamitali',x=>[x.golds,1]],
+  ['kulta10','✴️','Kultakuume','Ansaitse 10 kultamitalia',x=>[x.golds,10]],
+  ['japani','⛩️','Vuoriston samurai','Kulta jokaiselta Japanin EK:lta',x=>x.cg.kaupunki],
+  ['suomi','🌲','Tuhannen järven mestari','Kulta jokaiselta Suomen EK:lta',x=>x.cg.suomi],
+  ['ruotsi','❄️','Lumikuningas','Kulta jokaiselta Ruotsin EK:lta',x=>x.cg.ruotsi],
+  ['kenia','🦒','Safarin sankari','Kulta jokaiselta Kenian EK:lta',x=>x.cg.kenia],
   ['keraily','🏅','Mitalikeräilijä','Mitali jokaisella radalla ja autolla',x=>[x.combos,x.T*x.C]],
   ['radanherra','👑','Radan herra','Kulta kaikilla autoilla samalla radalla',x=>[x.trackAllGold,1]],
-  ['taydellinen','🏆','Täydellinen','Kaikki mitalit, '+'27/27',x=>[x.pts,x.T*x.C*3]],
+  ['taydellinen','🏆','Täydellinen','Kaikki kultamitalit kaikilla radoilla ja autoilla',x=>[x.pts,x.T*x.C*3]],
   ['haaste','⚔️','Haaste heitetty','Lähetä kaverille kaksintaistelu',x=>[x.hosted,1]],
   ['voitto','🤝','Ensimmäinen voitto','Voita kaksintaistelu',x=>[x.wins,1]],
   ['voitot10','🔥','Kisakuningas','Voita 10 kaksintaistelua',x=>[x.wins,10]],
   ['kaverit3','👥','Seuraelämää','Kisaa kolmen eri kaverin kanssa',x=>[x.friends,3]],
+  ['kutsu','💌','Porukka kasaan','Lisää kaveri kutsulinkillä',x=>[x.invited,1]],
   ['top3','📈','Palkintopallilla','Toplistan top 3 (vähintään 5 kuljettajaa)',x=>[stats.bestRank&&stats.bestRank<=3?1:0,1]],
   ['ykkonen','⭐','Ykkönen','Toplistan 1. sija (vähintään 5 kuljettajaa)',x=>[stats.bestRank===1?1:0,1]],
   ['google','🔒','Tallessa','Liitä Google-tili Profiilissa',x=>[x.linked?1:0,1]],
@@ -3771,7 +3800,7 @@ ACH.find(a=>a[0]==='taydellinen')[3]='Kaikki '+ACH_TOTAL_TXT()+' mitalia';
 function achRunDone(total,gain){
   if(!runCrashed)addStat('clean');
   if(gain>=1)addStat('bigPb');
-  const h=new Date().getHours();if(h<5)addStat('night');
+  const h=new Date().getHours();if(h<5)addStat('night');else if(h>=5&&h<7)addStat('morning');
   const day=d=>{const z=new Date(d);return z.getFullYear()+'-'+(z.getMonth()+1)+'-'+z.getDate();};
   const today=day(Date.now()),yest=day(Date.now()-864e5);
   if(stats.lastDay!==today){stats.streak=stats.lastDay===yest?stats.streak+1:1;stats.lastDay=today;stats.bestStreak=Math.max(stats.bestStreak,stats.streak);saveJSON('poytaralli-stats',stats);}
