@@ -3331,7 +3331,8 @@ function finish(t){
   setTimeout(()=>{if(state==='done'){$('finScr').hidden=false;$('stage').classList.add('fin');achCheck();}},1100);
 }
 // Maalin jälkeen auto rullaa ja jarruttaa itse pysähdyksiin
-function coast(){car.v=Math.max(0,car.v-9*DT);car.yaw*=0.9;car.lat*=0.97;car.load=0;car.s=Math.min(L-1,car.s+car.v*DT);poseOnTrack(car);}
+// Maalin jälkeen auto hidastuu, mutta hypyn lentovaiheessa (kupera profiili) vauhti säilyy, jotta auto ei jää leijumaan ilmaan
+function coast(){const pk=HY?sample(car.s).k:0;if(HY){car.gf=1+pk*car.v*car.v/GV;car.air=car.gf<0.35;}if(!(pk<-0.015&&car.v>2))car.v=Math.max(0,car.v-9*DT);car.yaw*=0.9;car.lat*=0.97;car.load=0;car.s=Math.min(L-1,car.s+car.v*DT);poseOnTrack(car);}
 let countShown='';
 function setCount(t){const el=$('count');if(t===countShown)return;countShown=t;
   if(t==='3'||t==='2'||t==='1')beep(520,0.14);else if(t==='AJA!')beep(1040,0.3);else if(t==='ULOS!'){thud();buzz([50,30,90]);}
@@ -4049,10 +4050,11 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='1.0.19';
+const APP_VERSION='1.0.20';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'3.12.2026',v:'1.0.19',items:[
+  {d:'3.12.2026',v:'1.0.20',items:[
+    'Korjattu: Kakariston maalihypyn jälkeen auto jäi leijumaan ilmaan. Nyt auto laskeutuu maalin jälkeen ennen kuin pysähtyy.',
     "Keniaan uusi erikoiskoe: EK3 Hell's Gate! Soysambua hieman pidempi nopea soratie keskipäivän helteessä. Kaksi fesh-fesh-osuutta, joilla pehmeä pölyhiekka vie pidon, ja pitkän suoran päässä harjannehyppy.",
     'Ruotsiin uusi erikoiskoe: EK3 Torsby! Vargåsenia hieman pidempi luminen metsätie pakkasisessa auringonlaskussa. Lumipenkat, kaksi peilijäistä osuutta, joilla pito katoaa, ja pitkän suoran päässä harjannehyppy.',
     'Japaniin uusi erikoiskoe: EK3 Isegami! Momiji-tōgea hieman pidempi tekninen vuoristotie kirkkaana syysaamuna: yli 20 tiukkaa mutkaa, lyhyet suorat ja isot nousut ja laskut. Jarrutuspaikat ratkaisevat.',
