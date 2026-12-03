@@ -1110,8 +1110,9 @@ THEMES.waleshyp=Object.assign({},THEMES.wales,{name:'Wales Hafren',card:THEMES.w
 // Monte Carlon EK3 Sisteron: hieman pidempi, nopea ja virtaava vuoristotie aurinkoisena talvipäivänä. Kuiva asfaltti,
 // mutta varjoisissa kohdissa kaksi lumista osuutta ja yksi jäinen. Pito vaihtuu kesken mutkan
 THEMES.montehyp=Object.assign({},THEMES.monte,{name:'Monte Carlo Sisteron',card:THEMES.monte.name,ek:'EK3',ekName:'Sisteron',seed:1918,len:330,tight:0.45,straight:0.28,v:'1',
-  chip:'Asfaltti + lumi',zones:[[0.3,0.36,0.7,'snow'],[0.55,0.61,0.55,'ice'],[0.8,0.86,0.7,'snow']],night:null,
-  sky:'#9fc3e4',sun:0xfff3e0,sunI:1.9,sunDir:[14,22,-10],hemiSky:0xc9d8ee,hemiGround:0x7f8aa0,hemiI:0.9,fog:[60,140],
+  chip:'Asfaltti + lumi',zones:[[0.3,0.36,0.7,'snow'],[0.55,0.61,0.55,'ice'],[0.8,0.86,0.7,'snow']],night:null,scenery:'sisteron',
+  grass:'#857f66',speck:['rgba(60,62,45,.22)','rgba(235,238,240,.28)'],shoulderA:'#aaa596',shoulderB:'#9e998a',dust:'#cfcabe',
+  sky:'#8fbbe3',sun:0xfff1d8,sunI:2.3,sunDir:[14,22,-10],hemiSky:0xd6e2f2,hemiGround:0x8a7a5c,hemiI:1.0,fog:[70,160],
   hills:{knot:34,amp:3.2,bumps:2,bh:0.5,bw:9}});
 const jumpsOf=th=>th.hills?(th.hills.jumps||(th.hills.jump?[th.hills.jump]:[])):[];
 const stagesOf=c=>Object.keys(THEMES).filter(k=>THEMES[k].country===c&&!THEMES[k].daily);
@@ -2076,7 +2077,7 @@ function person(list,x,z,yaw,th,CR,s=1){
   for(const lx of[-0.06,0.06]){const[a,b]=O(lx*s);cgeo(list,geoBox,pants,a,0.2*s,b,0.09*s,0.4*s,0.1*s,0,yaw,0);}
   cgeo(list,geoBox,jacket,x,0.56*s,z,0.3*s,0.34*s,0.18*s,0,yaw,0);
   cgeo(list,crownGeo,skin,x,0.84*s,z,0.1*s,0.11*s,0.1*s,0,yaw,0);
-  const cold=th.scenery==='sweden'||th.scenery==='finland'||th.scenery==='monte'||th.scenery==='wales';   // Monacossa (monaco) kevyemmin puettuja
+  const cold=th.scenery==='sweden'||th.scenery==='finland'||th.scenery==='monte'||th.scenery==='sisteron'||th.scenery==='wales';   // Monacossa (monaco) kevyemmin puettuja
   if(cold?CR()<0.8:CR()<0.35)cgeo(list,geoBox,pick(cl),x,0.93*s,z,0.17*s,0.08*s,0.17*s,0,yaw,0);
   const up=CR()<0.45,flag=th.gateStyle&&CR()<0.22;
   for(const sd of[-1,1]){
@@ -2308,7 +2309,7 @@ function buildWorld(id){
   // Maisema samasta siemenestä
   R=mulberry32(th.seed*7919+11);
   if(th.city)harjuScenery();
-  else if(th.scenery==='finland')finlandScenery();else if(th.scenery==='sweden')swedenScenery();else if(th.scenery==='japan')japanScenery();else if(th.scenery==='kenya')kenyaScenery();else if(th.scenery==='monte')monteScenery();else if(th.scenery==='wales')walesScenery();else if(th.scenery==='monaco')monacoScenery();else if(th.scenery==='stadium')stadiumScenery();else cityScenery();
+  else if(th.scenery==='finland')finlandScenery();else if(th.scenery==='sweden')swedenScenery();else if(th.scenery==='japan')japanScenery();else if(th.scenery==='kenya')kenyaScenery();else if(th.scenery==='monte')monteScenery();else if(th.scenery==='sisteron')sisteronScenery();else if(th.scenery==='wales')walesScenery();else if(th.scenery==='monaco')monacoScenery();else if(th.scenery==='stadium')stadiumScenery();else cityScenery();
   if(th.night&&th.superSpecial&&!th.city&&th.scenery!=='monaco'&&th.scenery!=='stadium')floodLights(th);
   flushStatic();
   applyTerrain(th);
@@ -2472,6 +2473,77 @@ function monteScenery(){
   }
 }
 
+// Sisteron (Monte Carlon EK3): Haute-Provencen kalkkikivivuoret talvella. Kuiva ruskea nurmi ja lumiläikkiä varjoissa,
+// vaaleat kerrokselliset kalkkikivikalliot, kivimuurit tien varressa, mustamännyt, sypressit ja pensaat,
+// provencelainen kylä okranvärisin seinin, terrakottakatoin ja kellotornilla
+const PROV_WALL=['#e6cf9f','#dcbc8a','#eedfbd','#d6ae80','#e9d5b0'];
+function blackPine(x,z,s){   // mustamänty: tumma, epäsäännöllinen kartiomainen latvus
+  const g=R()<.5?'#2b3f2c':'#334a31';
+  sMesh(trunkGeo,mat('#5a4434'),x,0.3*s,z,s*1.2,0.6*s,s*1.2);
+  sMesh(crownGeo,mat(g),x,0.75*s,z,0.55*s,0.5*s,0.5*s,true,0,R()*6,0);
+  sMesh(crownGeo,mat(g),x+0.08*s,1.2*s,z-0.05*s,0.42*s,0.42*s,0.4*s,true,0,R()*6,0);
+  sMesh(crownGeo,mat(g),x-0.04*s,1.58*s,z,0.26*s,0.34*s,0.26*s,true,0,R()*6,0);
+}
+function cypress(x,z,s){sMesh(trunkGeo,mat('#5a4430'),x,0.12*s,z,s,0.24*s,s);sMesh(smoothGeo,mat(R()<.5?'#2c452a':'#34502f'),x,1.05*s,z,0.28*s,1.0*s,0.28*s);}
+function shrub(x,z,s){sMesh(crownGeo,mat(R()<.5?'#7f845e':'#6d7552'),x,0.16*s,z,0.42*s,0.28*s,0.38*s);}
+function limeRock(x,z,s){sMesh(crownGeo,mat(R()<.5?'#c9bda4':'#b8ab91'),x,0.15*s,z,0.5*s,0.34*s,0.42*s,true,0,R()*6,0);}
+function snowPatch(x,z,s){const c=R()<.5?'#eef2f5':'#e2e7ec';for(let k=0;k<3;k++)sMesh(smoothGeo,mat(c),x+(R()-.5)*0.9*s,0.015,z+(R()-.5)*0.9*s,(0.35+R()*0.35)*s,0.03,(0.25+R()*0.3)*s,false,0,R()*6,0);}
+function provHouse(x,z,rot,big){
+  const w=big?2.2:1.6,d=big?1.5:1.2,h=big?1.5:1.05,cs=Math.cos(rot),sn=Math.sin(rot),P=(lx,lz)=>[x+lx*cs+lz*sn,z-lx*sn+lz*cs];
+  sMesh(geoBox,mat(PROV_WALL[Math.floor(R()*PROV_WALL.length)]),x,h/2,z,w,h,d,true,0,rot,0);
+  // Matala terrakottakatto ja ikkunaluukut
+  for(const sd of[-1,1]){const[px,pz]=P(0,sd*d/4);sMesh(geoBox,mat(R()<.5?'#b4552f':'#a84c2a'),px,h+0.11,pz,w+0.16,0.06,d/2+0.12,true,sd*0.28,rot,0);}
+  const sh=R()<.5?'#5c7f8a':'#7a8f5c';
+  for(const lx of(big?[-0.65,0,0.65]:[-0.4,0.4]))for(const y of(big?[0.45,1.05]:[0.55])){const[a,b]=P(lx,d/2+0.01);sMesh(geoBox,mat(sh),a,y,b,0.28,0.3,0.03,false,0,rot,0);}
+}
+function belfry(x,z){   // kellotorni ja kirkon laiva
+  sMesh(geoBox,mat('#d9c39b'),x,1.6,z,1.0,3.2,1.0);
+  sMesh(geoBox,mat('#2a2520'),x,2.75,z,0.5,0.5,1.02,false);sMesh(geoBox,mat('#2a2520'),x,2.75,z,1.02,0.5,0.5,false);
+  sMesh(roofGeo,mat('#a84c2a'),x,3.55,z,1.25,0.7,1.25);
+  sMesh(geoBox,mat('#e3cfa6'),x+1.7,0.9,z,2.6,1.8,1.4);
+  sMesh(geoBox,mat('#b4552f'),x+1.7,1.92,z,2.76,0.08,1.56,true);
+}
+function cliffFace(x,z,yaw,w,h){   // rosoinen kalkkikivikallio: porrastettuja kivilohkareita ja vinoja kerroksia
+  const cs=Math.cos(yaw),sn=Math.sin(yaw),n=3+Math.floor(R()*3);
+  for(let k=0;k<n;k++){const lx=(k/(n-1)-0.5)*w*0.8+(R()-.5)*0.6,lz=(R()-.5)*1.2,px=x+lx*cs+lz*sn,pz=z-lx*sn+lz*cs,hh=h*(0.55+R()*0.5),ww=w/n*(1.1+R()*0.5);
+    const c=R()<.5?'#bab3a2':'#aaa392';
+    sMesh(crownGeo,mat(c),px,hh*0.42,pz,ww*0.62,hh*0.55,1.3+R()*0.6,true,0.1*(R()-.5),yaw+(R()-.5)*0.5,0.12*(R()-.5));
+    sMesh(geoBox,mat('#9a937f'),px,hh*(0.3+R()*0.4),pz,ww*0.9,0.07,1.6,false,0.05,yaw+(R()-.5)*0.4,0.08*(R()-.5));}
+}
+function sisteronScenery(){
+  guardrails();
+  const cx=(BX0+BX1)/2,cz=(BZ0+BZ1)/2,rad=Math.max(BX1-BX0,BZ1-BZ0)/2+60;
+  // Kaukaiset kalkkikivivuoret: vaaleat rinteet ja lumiset huiput
+  for(let k=0;k<16;k++){const a=k/16*6.28+R()*0.3,d=rad+R()*30,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d,h=20+R()*22;
+    sMesh(coneGeo,mat(R()<.5?'#9c978a':'#8a8676'),x,h/2,z,20+R()*12,h,16+R()*10,false,0,R()*6,0);
+    sMesh(coneGeo,mat('#eef2f6'),x,h*0.86,z,20*0.36,h*0.3,16*0.36,false,0,R()*6,0);}
+  // Kalliot tien varressa
+  let cl=0;for(let t=0;t<300&&cl<9;t++){const i=Math.floor(R()*N),sd=R()<.5?-1:1,o=HW+4.5+R()*3,x=SP[i].x+NX[i]*sd*o,z=SP[i].z+NZ[i]*sd*o;
+    if(distTrack(x,z,o+3)<HW+3.4||nearCrowd(x,z,5))continue;cliffFace(x,z,Math.atan2(TX[i],TZ[i]),5+R()*5,2.6+R()*2.6);crowdAt.push([x,z]);cl++;}
+  // Kylä: talorykelmä ja kellotorni yhden suoran varrella
+  {let placed=0;for(let t=0;t<200&&!placed;t++){const i=Math.floor(N*(0.2+R()*0.6)),sd=R()<.5?-1:1,o=HW+7,x=SP[i].x+NX[i]*sd*o,z=SP[i].z+NZ[i]*sd*o;
+    if(distTrack(x,z,o+4)<HW+5||nearCrowd(x,z,7))continue;const yaw=Math.atan2(TX[i],TZ[i]);
+    belfry(x,z);crowdAt.push([x,z]);
+    for(let k=0;k<7;k++){const hx=x+(R()-.5)*12,hz=z+(R()-.5)*12;if(distTrack(hx,hz,HW+5)<HW+4||nearCrowd(hx,hz,2.4))continue;provHouse(hx,hz,yaw+(R()<.5?0:Math.PI/2),R()<.4);crowdAt.push([hx,hz]);}
+    placed=1;}}
+  let hs=0;for(let t=0;t<200&&hs<5;t++){const i=Math.floor(R()*N),sd=R()<.5?-1:1,o=HW+6+R()*8,x=SP[i].x+NX[i]*sd*o,z=SP[i].z+NZ[i]*sd*o;
+    if(distTrack(x,z,o+2)<HW+5||nearCrowd(x,z,4))continue;provHouse(x,z,Math.atan2(TX[i],TZ[i]),false);crowdAt.push([x,z]);hs++;}
+  // Kivimuurit tien reunalla pätkittäin
+  for(let i=Math.floor(START/DS);i<Math.floor(FIN/DS);i+=40){if(R()<0.55)continue;const sd=R()<.5?-1:1,len=Math.min(N-2,i+18+Math.floor(R()*20)),o=HW+1.7;
+    for(let j=i;j<len;j+=4){const k=Math.min(N-1,j+4),x0=SP[j].x+NX[j]*sd*o,z0=SP[j].z+NZ[j]*sd*o,x1=SP[k].x+NX[k]*sd*o,z1=SP[k].z+NZ[k]*sd*o;
+      if(distTrack((x0+x1)/2,(z0+z1)/2,o)<HW+1.3)continue;stoneWall(x0,z0,x1,z1);}}
+  for(let gx=Math.floor(BX0-30);gx<=BX1+30;gx+=1.9)for(let gz=Math.floor(BZ0-32);gz<=BZ1+32;gz+=1.9){
+    const x=gx+(R()-.5)*1.2,z=gz+(R()-.5)*1.2,r=R(),d=distTrack(x,z,26);
+    if(d>=26||nearCrowd(x,z)||d<HW+1.4)continue;
+    const n=vnoise(x/16+3,z/16-7),sn=vnoise(x/9-11,z/9+5);
+    if(sn>0.66&&r<0.35){snowPatch(x,z,0.8+R()*0.8);continue;}   // lumiläikät varjoisissa notkoissa
+    if(d<HW+2.4)continue;
+    if(r<0.05+n*0.09)blackPine(x,z,0.8+R()*0.7);
+    else if(r<0.065+n*0.1)cypress(x,z,0.9+R()*0.6);
+    else if(r<0.11+n*0.08)shrub(x,z,0.8+R()*0.7);
+    else if(r<0.14+n*0.08)limeRock(x,z,1+R()*1.4);
+  }
+}
 // Kasinoaukion mukulakivet: tumma kiviladonta tekstuurina tien päällä ja aukion reunoilla kukkaistutukset
 let cobbleTex=null;
 function cobbleZone(a,b){
@@ -3412,32 +3484,33 @@ const ART={
 // Mitalirajat laskettiin tietokonekuskilla: pronssi = varovainen ajo, hopea = ajo pidon rajalla, kulta = lähes täydellinen ajo.
 // Taulukon luvut ovat simuloidut ajat [varovainen, pidon rajalla, paras]; ne pitää laskea uudelleen, jos fysiikka tai radat muuttuvat.
 const MEDAL_REF={
-  kaupunki:{kupla:[39.54,37.83,35.10],coupe:[38.39,36.49,33.68],urheilu:[36.24,34.31,31.75]},   // vuoristoversio (v:'vuori')
-  suomi:{kupla:[44.41,41.85,38.92],coupe:[43.68,40.92,38.14],urheilu:[41.35,38.59,37.28]},   // Ouninpohjan hyppy (v:'hyppy')
-  ruotsi:{kupla:[45.59,41.1,36.83],coupe:[45.15,40.2,35.81],urheilu:[42.71,36.9,33.64]},   // lumipenkat (v:'penkka'); hopea vaatii enemmän kuin pelkän täyden kaasun
-  monte:{kupla:[38.2,37.45,36.85],coupe:[36.95,36.1,35.54],urheilu:[34.76,33.94,32.99]},   // Col de Turini (v:'1')
-  wales:{kupla:[42.56,40.1,37.9],coupe:[41.8,39.12,37.72],urheilu:[39.48,36.88,35.13]},   // Sweet Lamb (v:'1')
-  kenia:{kupla:[41.27,38.88,35.47],coupe:[40.54,37.96,35.31],urheilu:[38.23,35.79,32.98]},   // Soysambu (v:'1')
+  kaupunki:{kupla:[39.54,37.83,34.66],coupe:[38.39,36.49,33.14],urheilu:[36.24,34.31,31.16]},   // vuoristoversio (v:'vuori')
+  suomi:{kupla:[44.41,41.85,38.85],coupe:[43.68,40.92,37.92],urheilu:[41.35,38.59,36.89]},   // Ouninpohjan hyppy (v:'hyppy')
+  ruotsi:{kupla:[45.59,41.1,36.61],coupe:[45.15,40.2,35.65],urheilu:[42.71,36.9,33.53]},   // lumipenkat (v:'penkka'); hopea vaatii enemmän kuin pelkän täyden kaasun
+  monte:{kupla:[38.2,37.45,34.73],coupe:[36.95,36.1,33.31],urheilu:[34.76,33.94,30.93]},   // Col de Turini (v:'1')
+  wales:{kupla:[42.56,40.1,37.38],coupe:[41.8,39.12,37.25],urheilu:[39.48,36.88,34.90]},   // Sweet Lamb (v:'1')
+  kenia:{kupla:[41.27,38.88,35.10],coupe:[40.54,37.96,35.14],urheilu:[38.23,35.79,32.85]},   // Soysambu (v:'1')
   // Yleisö-EK:t (EK2)
-  kaupunkiyek:{kupla:[32.16,30.40,28.10],coupe:[31.40,29.55,27.49],urheilu:[29.55,27.80,25.68]},   // sumuinen, pidempi (v:'2')
-  suomiyek:{kupla:[34.90,33.05,30.60],coupe:[34.08,32.12,29.62],urheilu:[32.12,30.26,27.69]},   // Harju sateella (v:'3')
-  ruotsiyek:{kupla:[28.21,27.41,26.26],coupe:[27.04,26.13,25.09],urheilu:[25.37,24.48,23.33]},   // Karlstad-kahdeksikko (v:'2')
-  keniayek:{kupla:[34.85,33.02,31.33],coupe:[33.88,32.01,30.34],urheilu:[31.77,30.01,28.26]},   // Naivasha vesiläpiajolla (v:'1')
-  monteyek:{kupla:[29.67,28.50,27.24],coupe:[28.77,27.43,26.06],urheilu:[27.05,25.77,24.29]},   // Monaco, kasinoaukion mukulakivet (v:'1')
-  kaupunkihyp:{kupla:[50.96,47.51,41.47],coupe:[50.31,46.65,41.06],urheilu:[47.58,44.04,38.02]},   // Isegami, tekninen vuoristotie (v:'1')
-  ruotsihyp:{kupla:[44.26,42.16,40.49],coupe:[43.15,40.92,39.52],urheilu:[40.72,38.56,36.83]},   // Torsby, jää + hyppy (v:'1')
-  keniahyp:{kupla:[41.39,40.22,39.08],coupe:[39.93,38.46,37.15],urheilu:[37.58,36.11,34.75]},   // Hell's Gate, fesh-fesh + hyppy (v:'1')
-  waleshyp:{kupla:[43.86,42.41,40.22],coupe:[42.29,40.74,38.71],urheilu:[39.78,38.34,36.24]},   // Hafren, vesiläpiajo + muta + hyppy (v:'1')
-  montehyp:{kupla:[39.87,38.31,36.46],coupe:[38.56,36.91,34.81],urheilu:[36.30,34.70,32.55]},   // Sisteron, lumi- ja jääpaikat (v:'1')
-  suomihyp:{kupla:[45.87,45.14,44.00],coupe:[44.09,43.25,41.86],urheilu:[41.82,41.01,39.64]},   // Kakaristo, 5 hyppyä ja maalihyppy (v:'1')
-  walesyek:{kupla:[26.77,25.15,23.50],coupe:[26.35,24.61,22.38],urheilu:[24.96,23.30,20.94]}   // Cardiffin stadion, ympäriajettava lenkki hyppyrillä (v:'2'); kuplan kulta tasattu, botti ajoi sen poikkeuksellisen kovaa
+  kaupunkiyek:{kupla:[32.16,30.40,27.22],coupe:[31.40,29.55,27.29],urheilu:[29.55,27.80,25.52]},   // sumuinen, pidempi (v:'2')
+  suomiyek:{kupla:[34.90,33.05,30.44],coupe:[34.08,32.12,29.43],urheilu:[32.12,30.26,27.54]},   // Harju sateella (v:'3')
+  ruotsiyek:{kupla:[28.21,27.41,26.10],coupe:[27.04,26.13,24.96],urheilu:[25.37,24.48,23.24]},   // Karlstad-kahdeksikko (v:'2')
+  keniayek:{kupla:[34.85,33.02,31.12],coupe:[33.88,32.01,30.15],urheilu:[31.77,30.01,28.05]},   // Naivasha vesiläpiajolla (v:'1')
+  monteyek:{kupla:[29.67,28.50,27.12],coupe:[28.77,27.43,25.95],urheilu:[27.05,25.77,24.21]},   // Monaco, kasinoaukion mukulakivet (v:'1')
+  kaupunkihyp:{kupla:[50.96,47.51,41.30],coupe:[50.31,46.65,40.80],urheilu:[47.58,44.04,37.92]},   // Isegami, tekninen vuoristotie (v:'1')
+  ruotsihyp:{kupla:[44.26,42.16,39.63],coupe:[43.15,40.92,38.39],urheilu:[40.72,38.56,35.97]},   // Torsby, jää + hyppy (v:'1')
+  keniahyp:{kupla:[41.39,40.22,38.44],coupe:[39.93,38.46,36.64],urheilu:[37.58,36.11,34.20]},   // Hell's Gate, fesh-fesh + hyppy (v:'1')
+  waleshyp:{kupla:[43.86,42.41,40.03],coupe:[42.29,40.74,38.55],urheilu:[39.78,38.34,35.89]},   // Hafren, vesiläpiajo + muta + hyppy (v:'1')
+  montehyp:{kupla:[39.87,38.31,36.24],coupe:[38.56,36.91,34.66],urheilu:[36.30,34.70,32.39]},   // Sisteron, lumi- ja jääpaikat (v:'1')
+  suomihyp:{kupla:[45.87,45.14,42.66],coupe:[44.09,43.25,41.52],urheilu:[41.82,41.01,38.95]},   // Kakaristo, 5 hyppyä ja maalihyppy (v:'1')
+  walesyek:{kupla:[26.77,25.15,22.07],coupe:[26.35,24.61,21.62],urheilu:[24.96,23.30,20.75]}   // Cardiffin stadion, ympäriajettava lenkki hyppyrillä (v:'2'); kuplan kulta tasattu, botti ajoi sen poikkeuksellisen kovaa
 };
 const MEDALS=['bronze','silver','gold'],MEDAL_NAME={bronze:'pronssi',silver:'hopea',gold:'kulta'};
 // Lähtövalojen etu (täydellinen lähtö vs. kaasu vasta vihreällä), mitattu simulaatiolla. Kulta olettaa täydellisen lähdön,
 // hopea hyvän lähdön (puolet edusta), pronssi ei vaadi lähtötekniikkaa.
 const LAUNCH_GAIN={kupla:0.30,coupe:0.26,urheilu:0.23};
 function medalTimes(tid,cid){const r=MEDAL_REF[tid]&&MEDAL_REF[tid][cid];if(!r)return null;const g=LAUNCH_GAIN[cid]||0.26;
-  return{bronze:Math.round(r[0]*1.06*10)/10,silver:Math.round((r[1]-g*0.5)*1.03*10)/10,gold:Math.round((r[2]-g)*1.04*10)/10};}
+  // Kultaraja: MEDAL_REF:n kulta on jo tarkemman botin aika täydellisellä lähdöllä (+1,5 %), joten se on suoraan kultaraja
+  return{bronze:Math.round(r[0]*1.06*10)/10,silver:Math.round((r[1]-g*0.5)*1.03*10)/10,gold:Math.round(r[2]*10)/10};}
 function medalFor(t,tid,cid){if(t==null)return null;const m=medalTimes(tid,cid);if(!m)return null;return t<=m.gold?'gold':t<=m.silver?'silver':t<=m.bronze?'bronze':null;}
 function bestTime(tid,cid){try{const s=localStorage.getItem(KEY+'-'+tid+(THEMES[tid].v||'')+carSuffix(cid));const b=s?JSON.parse(s):null;return b&&b.inputs&&b.phys===PHYS?b.total:null;}catch(e){return null;}}
 const md=m=>m?`<i class="md ${m}" title="${MEDAL_NAME[m]}"></i>`:'';
@@ -4067,10 +4140,13 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='1.0.22';
+const APP_VERSION='1.0.25';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'3.12.2026',v:'1.0.22',items:[
+  {d:'3.12.2026',v:'1.0.25',items:[
+    'Historic- ja F-ryhmän kultarajat kiristetty kaikilla 18 EK:lla samalla tavalla kuin A-ryhmän. Jos aiempi aikasi ei enää riitä kultaan, mitali muuttuu hopeaksi.',
+    'A-ryhmän kultarajat kiristetty kaikilla 18 EK:lla, keskimäärin noin 7 %. Uudet rajat on laskettu tarkemmalla botilla, joka käyttää täydellistä lähtöä ja ajaa mutkat pidon rajalla. Jos aiempi aikasi ei enää riitä kultaan, mitali muuttuu hopeaksi.',
+    'Sisteron näyttää nyt Ranskan Alpeilta: kuiva ruskea maasto ja lumiläikkiä varjoissa, vaaleat kalkkikivikalliot, kivimuurit tien varressa, männyt ja sypressit sekä provencelainen kylä terrakottakattoineen ja kellotorneineen.',
     'Monte Carloon uusi erikoiskoe: EK3 Sisteron! Col de Turinia hieman pidempi, nopea ja virtaava vuoristotie aurinkoisena talvipäivänä. Asfaltti on kuivaa, mutta varjoisissa kohdissa on kaksi lumista ja yksi jäinen osuus, joilla pito katoaa kesken vauhdin.',
     'Walesiin uusi erikoiskoe: EK3 Hafren! Sweet Lambia hieman pidempi mäkinen metsätie kuivana syysiltana. Vesiläpiajo puron yli, kaksi mutaosuutta, paljon harjanteita, joilla auto kevenee, ja suoran päässä hyppy.',
     'Korjattu: Kakariston maalihypyn jälkeen auto jäi leijumaan ilmaan. Nyt auto laskeutuu maalin jälkeen ennen kuin pysähtyy.',
