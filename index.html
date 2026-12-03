@@ -16,6 +16,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;font-family:Rubik,system-ui,sans-serif;color:#fff;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 body{background:#3f6a2d radial-gradient(circle at 50% 40%,#5d8a3e,#2f5222 75%)}
+#glare{position:absolute;inset:0;pointer-events:none;opacity:0;mix-blend-mode:screen;background:radial-gradient(circle at var(--gx,50%) var(--gy,10%),rgba(255,244,220,.9),rgba(255,226,170,.38) 9%,rgba(255,200,140,.12) 26%,transparent 52%)}
 #stage{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100vw,60vh);overflow:hidden;box-shadow:0 0 60px rgba(0,0,0,.45)}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 85% at 50% 58%,rgba(0,0,0,0) 58%,rgba(10,14,20,.30) 100%)}
@@ -568,6 +569,7 @@ button.li{cursor:pointer}button.li:focus-visible{outline:3px solid #ffd23f;outli
 <body>
 <div id="stage">
   <canvas id="c"></canvas>
+  <div id="glare"></div>
   <div id="vig"></div>
   <div id="hud">
     <div class="hp hst"><small>Ennätys</small><b id="best">–</b></div>
@@ -923,7 +925,9 @@ function postGrade(id){
   u.bloom.value=g.bloom!=null?g.bloom:0.35;bloomBright.uniforms.thr.value=g.thr||1.5;
   u.gain.value.set(...g.gain);u.lift.value.set(...g.lift);u.gamma.value=g.gamma;u.sat.value=g.sat;u.con.value=g.con;u.vig.value=g.vig;u.exposure.value=1.05*g.exp;
 }
+let skyLast=0;
 function renderFrame(){
+  {const t=performance.now(),dt=skyLast?Math.min(0.1,(t-skyLast)/1000):0;skyLast=t;skyUpdate(dt);}
   if(GFX[gfxLevel].post){
     postSize();
     renderer.setRenderTarget(post.rt);renderer.render(scene,camera);
@@ -941,6 +945,66 @@ const scene=new THREE.Scene();
 scene.background=new THREE.Color('#86b85a');
 scene.fog=new THREE.Fog('#86b85a',55,105);
 const camera=new THREE.PerspectiveCamera(45,1,0.5,200);
+// Pilvien varjot: maahan, tiehen, puihin ja autoon liukuu hitaasti tummempia läiskiä. Maailman paikka lasketaan kameran
+// paikasta ja näkymäsuunnasta, joten erillistä varyingia ei tarvita. Lisätään kaikkiin MeshStandardMaterialeihin
+const cloudU={uCT:{value:0},uCS:{value:0}};
+function cloudPatch(sh){Object.assign(sh.uniforms,cloudU);
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uCT,uCS;\nfloat cH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nfloat cN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(cH(i),cH(i+vec2(1,0)),f.x),mix(cH(i+vec2(0,1)),cH(i+vec2(1,1)),f.x),f.y);}')
+    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+if(uCS>0.0){vec3 wp=cameraPosition+transpose(mat3(viewMatrix))*(-vViewPosition);vec2 q=wp.xz*0.022+vec2(uCT*0.018,uCT*0.007);
+ float n=cN(q)*0.62+cN(q*2.3+4.1)*0.38;float sh=smoothstep(0.48,0.66,n)*uCS;
+ reflectedLight.directDiffuse*=1.0-sh;reflectedLight.directSpecular*=1.0-sh;}`);
+}
+THREE.MeshStandardMaterial.prototype.onBeforeCompile=function(sh){cloudPatch(sh);};
+// Taivas: liukuväri horisontista (= sumun väri) zeniittiin, aurinko hehkuineen, liikkuvat pilvet ja yöllä tähdet.
+// Pallo seuraa kameraa ja piirretään ensimmäisenä kaiken taakse
+const skyU={uTop:{value:new THREE.Color()},uHor:{value:new THREE.Color()},uSun:{value:new THREE.Color()},uSunDir:{value:new THREE.Vector3(0,1,0)},
+  uCloud:{value:0.35},uCloudCol:{value:new THREE.Color()},uT:{value:0},uNight:{value:0},uSunVis:{value:1}};
+const skyMesh=new THREE.Mesh(new THREE.SphereGeometry(180,40,20),new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:false,
+  vertexShader:'varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:`uniform vec3 uTop,uHor,uSun,uSunDir,uCloudCol;uniform float uCloud,uT,uNight,uSunVis;varying vec3 vD;
+float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=0.5,s=0.0;for(int k=0;k<5;k++){s+=a*vn(p);p=p*2.03+vec2(1.7,9.2);a*=0.5;}return s;}
+void main(){vec3 d=normalize(vD);float h=d.y;
+ vec3 col=mix(uHor,uTop,smoothstep(0.02,0.6,h));
+ float sd=max(dot(d,uSunDir),0.0);
+ col+=uSun*(pow(sd,6.0)*0.28+pow(sd,48.0)*0.55)*uSunVis;
+ float c=0.0;
+ if(h>0.0){vec2 p=d.xz/(h+0.15)*1.25+vec2(uT*0.012,uT*0.005);float n=fbm(p);
+   c=smoothstep(1.0-uCloud-0.12,1.0-uCloud+0.28,n)*smoothstep(0.0,0.14,h);
+   vec3 cc=uCloudCol*(0.78+0.35*fbm(p*2.0+3.0))+uSun*pow(sd,4.0)*0.35*uSunVis;
+   col=mix(col,cc,c*0.92);}
+ col=mix(col,uSun*1.8+vec3(0.25),smoothstep(0.99915,0.9996,sd)*uSunVis*(1.0-c*0.85));
+ if(uNight>0.5){float st=step(0.9985,hs(floor(d.xz/(h+0.2)*220.0)));col+=vec3(st)*0.85*smoothstep(0.08,0.35,h)*(1.0-c);}
+ gl_FragColor=vec4(col,1.0);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+}`}));
+skyMesh.renderOrder=-10;skyMesh.frustumCulled=false;scene.add(skyMesh);
+function setSky(th){
+  const hor=new THREE.Color(th.sky),hsl={};hor.getHSL(hsl);const night=!!th.night;
+  skyU.uHor.value.copy(hor);
+  skyU.uTop.value.setHSL(hsl.h,Math.min(1,hsl.s*(night?0.9:1.25)),hsl.l*(night?0.55:0.74));
+  skyU.uSun.value.setHex(th.sun||0xffffff);skyU.uSunDir.value.copy(SUNOFF).normalize();
+  skyU.uNight.value=night?1:0;skyU.uSunVis.value=night?0:th.rain?0.12:(th.fog&&th.fog[1]<60)?0.3:1;
+  const cl=th.clouds!=null?th.clouds:th.rain?0.85:night?0.25:0.38;skyU.uCloud.value=cl;
+  cloudU.uCS.value=night||th.rain||th.city&&false||th.scenery==='monaco'||th.scenery==='stadium'||(th.fog&&th.fog[1]<60)?0:0.5;   // pilvien varjot vain päivällä
+  skyU.uCloudCol.value.copy(th.rain?new THREE.Color('#8f979c'):night?new THREE.Color(th.sky).multiplyScalar(1.35):new THREE.Color(th.sky).lerp(new THREE.Color('#ffffff'),0.72));
+}
+// Häikäisy: kun kamera katsoo kohti matalaa aurinkoa, ruudulle tulee lämmin hehku auringon kohdalle
+const _skv=new THREE.Vector3(),_cd=new THREE.Vector3();
+function skyUpdate(dt){
+  skyMesh.position.copy(camera.position);skyU.uT.value+=dt;cloudU.uCT.value=skyU.uT.value;
+  const g=document.getElementById('glare');if(!g)return;
+  _skv.copy(skyU.uSunDir.value);camera.getWorldDirection(_cd);let a=_skv.dot(_cd);
+  const inT=typeof tunK!=='undefined'&&tunK>0.3;
+  if(a<=0.25||skyU.uSunVis.value<0.5||inT||state==='menu'&&false){g.style.opacity=0;return;}
+  _skv.multiplyScalar(100).add(camera.position).project(camera);
+  if(_skv.z>1||Math.abs(_skv.x)>1.4||Math.abs(_skv.y)>1.6){g.style.opacity=0;return;}
+  g.style.setProperty('--gx',((_skv.x+1)/2*100).toFixed(1)+'%');g.style.setProperty('--gy',((1-_skv.y)/2*100).toFixed(1)+'%');
+  g.style.opacity=(Math.pow((a-0.25)/0.75,2.2)*0.85*skyU.uSunVis.value).toFixed(3);
+}
 const target=new THREE.Vector3(0,0,0.4);
 
 const sun=new THREE.DirectionalLight(0xffe2b8,2.5);
@@ -960,7 +1024,7 @@ const statics=new Map();const _m4=new THREE.Matrix4(),_q=new THREE.Quaternion(),
 // Tuuli: puiden latvat huojuvat. Lehvästön osille lisätään korkeus (aSway), jonka mukaan verteksi heiluu; rungot pysyvät paikallaan
 const windU={value:0},windMats=new Map();
 function windMat(m){let w=windMats.get(m.uuid);if(w)return w;w=m.clone();
-  w.onBeforeCompile=sh=>{sh.uniforms.uWind=windU;sh.vertexShader='attribute float aSway;\nuniform float uWind;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+  w.onBeforeCompile=sh=>{cloudPatch(sh);sh.uniforms.uWind=windU;sh.vertexShader='attribute float aSway;\nuniform float uWind;\n'+sh.vertexShader.replace('#include <begin_vertex>',
     '#include <begin_vertex>\n{float ph=position.x*0.31+position.z*0.23;float gust=0.75+0.25*sin(uWind*0.35+position.x*0.02);transformed.x+=sin(uWind*1.7+ph)*0.055*aSway*gust;transformed.z+=cos(uWind*1.3+ph*1.4)*0.04*aSway*gust;}');};
   w.customProgramCacheKey=()=>'wind';windMats.set(m.uuid,w);return w;}
 function sMesh(geo,m,x,y,z,sx=1,sy=1,sz=1,shadow=true,rx=0,ry=0,rz=0){
@@ -1276,7 +1340,30 @@ function ribbon(a,b,y,colorFn,filter,map,vLen=4){
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   g.computeVertexNormals();
   const wet=THEMES[trackId].rain,m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:wet?0.32:map?0.95:0.85,metalness:wet?0.15:0,map:map||null}));
+  if(wet&&b-a>3)wetRoad(m.material);   // lätäköt vain itse tielle, ei pientareille
   m.receiveShadow=true;m.userData.ribbon=true;world.add(m);
+}
+// Märkä tie sateessa: kostea kiilto, jossa taivas heijastuu viistossa kulmassa, ja lätäköt, joissa sadepisarat tekevät renkaita.
+// Lätäköt sijoittuvat kohinan mukaan maailman koordinaateissa, joten ne pysyvät paikallaan
+function wetRoad(m){
+  m.onBeforeCompile=sh=>{cloudPatch(sh);sh.uniforms.uSkyH=skyU.uHor;sh.uniforms.uSkyT=skyU.uTop;sh.uniforms.uRT=skyU.uT;
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
+uniform vec3 uSkyH,uSkyT;uniform float uRT;
+float wH(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
+float wN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(wH(i),wH(i+vec2(1,0)),f.x),mix(wH(i+vec2(0,1)),wH(i+vec2(1,1)),f.x),f.y);}`)
+    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+vec3 wp=cameraPosition+transpose(mat3(viewMatrix))*(-vViewPosition);
+float pn=wN(wp.xz*0.45)*0.65+wN(wp.xz*1.3+7.0)*0.35,pm=smoothstep(0.6,0.67,pn);
+roughnessFactor=mix(roughnessFactor,0.05,pm);diffuseColor.rgb*=1.0-0.45*pm;`)
+    .replace('#include <opaque_fragment>',`{
+ float fr=pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),4.0);
+ vec2 g=wp.xz*5.0,ci=floor(g),cf=fract(g)-0.5;float rh=wH(ci),ph=fract(uRT*1.1+rh);
+ float ring=(1.0-ph)*smoothstep(0.05,0.0,abs(length(cf-vec2(rh-0.5,wH(ci+3.1)-0.5)*0.4)-ph*0.42));
+ vec3 sky=mix(uSkyH,uSkyT,0.35);
+ outgoingLight+=sky*fr*0.28*(1.0-pm);
+ outgoingLight=mix(outgoingLight,outgoingLight*0.6+sky*(0.2+0.6*fr)+vec3(ring*0.2),pm*0.9);}
+#include <opaque_fragment>`);};
+  m.customProgramCacheKey=()=>'wetroad';
 }
 // Sorapinnan tekstuuri: hiekkapohja, tuhansia pieniä kiviä ja muutama isompi pikkukivi; toistuu saumattomasti tien suunnassa
 let gravelTex=null;
@@ -2078,12 +2165,36 @@ function cgeo(list,geo,col,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){
   const g=geo.index?geo.toNonIndexed():geo.clone();
   _m4.compose(new THREE.Vector3(x,y,z),_q.setFromEuler(_e.set(rx,ry,rz,'YXZ')),new THREE.Vector3(sx,sy,sz));g.applyMatrix4(_m4);
   _cc.set(col);const n=g.attributes.position.count,a=new Float32Array(n*3);for(let k=0;k<n;k++){a[k*3]=_cc.r;a[k*3+1]=_cc.g;a[k*3+2]=_cc.b;}
-  g.setAttribute('color',new THREE.BufferAttribute(a,3));list.push(g);
+  g.setAttribute('color',new THREE.BufferAttribute(a,3));
+  // Katsojan animaatiotiedot: aP = [keskipiste x, z, vaihe, osa (0 vartalo, ±1 käsi, 2 lippu)], aQ = [suunta, koko]
+  const p=new Float32Array(n*4),q=new Float32Array(n*3);for(let k=0;k<n;k++){p.set([CP.x,CP.z,CP.ph,CP.part],k*4);q.set([CP.yaw,CP.s,0],k*3);}
+  g.setAttribute('aP',new THREE.BufferAttribute(p,4));g.setAttribute('aQ',new THREE.BufferAttribute(q,3));list.push(g);   // aQ.z = maan korkeus, täytetään maastoon nostossa
+}
+const CP={x:0,z:0,ph:0,part:0,yaw:0,s:1};
+// Yleisön animaatio varjostimessa: jokainen katsoja hyppii omassa tahdissaan, heiluttaa käsiä ja lippuja, kun auto lähestyy,
+// ja väistää taaksepäin, jos auto sladaa heitä kohti tai ajaa ulos lähellä
+function crowdMat(){
+  const u={uT:{value:0},uE:{value:0},uD:{value:0},uB:{value:new THREE.Vector2()}},m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.85});
+  m.onBeforeCompile=sh=>{cloudPatch(sh);Object.assign(sh.uniforms,u);
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aP;attribute vec3 aQ;uniform float uT,uE,uD;uniform vec2 uB;\nvec3 rotA(vec3 v,vec3 a,float t){return v*cos(t)+cross(a,v)*sin(t)+a*dot(a,v)*(1.0-cos(t));}')
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+{float ph=aP.z,part=aP.w,yw=aQ.x,sc=aQ.y;vec3 fwd=vec3(sin(yw),0.0,cos(yw)),rt=vec3(cos(yw),0.0,-sin(yw));
+ float wild=fract(ph*7.31),e=uE;
+ if(part>0.5||part<-0.5){float sd=part>1.5?1.0:sign(part);
+   vec3 piv=vec3(aP.x,aQ.z+0.72*sc,aP.y)+rt*sd*0.15*sc;
+   float ang=e*(1.3+0.9*sin(uT*(7.0+wild*5.0)+ph*3.0+sd*1.7))*(0.4+0.6*wild);
+   transformed=piv+rotA(transformed-piv,fwd,-sd*ang);}
+ float jump=abs(sin(uT*(7.0+wild*3.0)+ph))*0.17*sc*e*step(0.35,wild);
+ float back=uD*(0.6+0.8*fract(ph*3.17));
+ transformed.y+=jump;transformed.xz+=uB*back;
+ vec3 bp=vec3(aP.x,aQ.z,aP.y);transformed=bp+rotA(transformed-bp,rt,-0.35*uD*fract(ph*5.3));}`);};
+  m.customProgramCacheKey=()=>'crowdAnim';m.userData.u=u;return m;
 }
 function person(list,x,z,yaw,th,CR,s=1){
   const pick=a=>a[CR()*a.length|0],cl=CLOTH[th.scenery]||CLOTH.city,cs=Math.cos(yaw),sn=Math.sin(yaw);
   const O=(lx)=>[x+cs*lx,z-sn*lx];
   const jacket=pick(cl),pants=pick(PANTS),skin=pick(skinOf(th));
+  Object.assign(CP,{x,z,ph:CR()*6.28,part:0,yaw,s});
   for(const lx of[-0.06,0.06]){const[a,b]=O(lx*s);cgeo(list,geoBox,pants,a,0.2*s,b,0.09*s,0.4*s,0.1*s,0,yaw,0);}
   cgeo(list,geoBox,jacket,x,0.56*s,z,0.3*s,0.34*s,0.18*s,0,yaw,0);
   cgeo(list,crownGeo,skin,x,0.84*s,z,0.1*s,0.11*s,0.1*s,0,yaw,0);
@@ -2091,11 +2202,12 @@ function person(list,x,z,yaw,th,CR,s=1){
   if(cold?CR()<0.8:CR()<0.35)cgeo(list,geoBox,pick(cl),x,0.93*s,z,0.17*s,0.08*s,0.17*s,0,yaw,0);
   const up=CR()<0.45,flag=th.gateStyle&&CR()<0.22;
   for(const sd of[-1,1]){
-    const[a,b]=O(sd*0.19*s);
+    const[a,b]=O(sd*0.19*s);CP.part=sd;
     if(up||(flag&&sd>0))cgeo(list,geoBox,jacket,a,0.84*s,b,0.07*s,0.32*s,0.07*s,0,yaw,-sd*0.22);
     else cgeo(list,geoBox,jacket,a,0.55*s,b,0.07*s,0.3*s,0.07*s,0,yaw,0);
   }
-  if(flag){
+  CP.part=0;
+  if(flag){CP.part=2;
     // Pieni lippu kepin päässä maan väreissä
     const[a,b]=O(0.24*s);cgeo(list,geoBox,'#d9d6cf',a,1.12*s,b,0.02*s,0.36*s,0.02*s,0,yaw,0);
     const[fx,fz]=O(0.4*s),fs=th.gateStyle;
@@ -2108,6 +2220,7 @@ function person(list,x,z,yaw,th,CR,s=1){
     else if(fs==='mc'){cgeo(list,geoBox,'#d81e2c',fx,1.25*s,fz,0.305*s,0.1*s,0.016*s,0,yaw,0);cgeo(list,geoBox,'#ffffff',fx,1.15*s,fz,0.305*s,0.1*s,0.016*s,0,yaw,0);}
     else if(fs==='ke'){cgeo(list,geoBox,'#141414',fx,1.267*s,fz,0.305*s,0.066*s,0.016*s,0,yaw,0);cgeo(list,geoBox,'#bb1e23',fx,1.2*s,fz,0.305*s,0.056*s,0.016*s,0,yaw,0);cgeo(list,geoBox,'#1f7a3a',fx,1.133*s,fz,0.305*s,0.066*s,0.016*s,0,yaw,0);}
   }
+  CP.part=0;
 }
 function photographer(x,z,yaw,th,CR){
   // Kyykkivä kuvaaja, iso kamera silmillä tielle päin
@@ -2133,9 +2246,9 @@ function crowdAtSpot(i0,sd,th,CR,len,photo){
     person(list,x,z,yawAt(j)+(CR()-.5)*0.5,th,CR,0.95+CR()*0.12);crowdAt.push([x,z]);
   }
   if(!list.length)return;
-  const m=new THREE.Mesh(mergeGeometries(list),new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.85}));
+  const m=new THREE.Mesh(mergeGeometries(list),crowdMat());
   m.castShadow=true;m.receiveShadow=true;world.add(m);list.forEach(g=>g.dispose());
-  crowds.push({mesh:m,s:i0*DS,ph:CR()*6,e:0});
+  crowds.push({mesh:m,s:i0*DS,ph:CR()*6,e:0,d:0,sd,bx:NX[i0]*sd,bz:NZ[i0]*sd});
   // Nauha tolppineen yleisön ja tien välissä
   const half=len/2+0.35,steps=Math.max(2,Math.round(half*2/1.1));let prev=null;
   for(let k=0;k<=steps;k++){
@@ -2188,10 +2301,11 @@ function grandstand(i0,sd,th,CR,len=7){
     for(let a=-len/2+0.3;a<=len/2-0.3;a+=0.42){
       if(CR()<0.12)continue;
       const[px,pz]=at(a+(CR()-.5)*0.08,o+0.05),jk=pick(cl),up=CR()<0.4,cs=Math.cos(yaw),sn=Math.sin(yaw);
+      Object.assign(CP,{x:px,z:pz,ph:CR()*6.28,part:0,yaw,s:1});
       cgeo(list,geoBox,jk,px,h+0.2,pz,0.27,0.3,0.17,0,yaw,0);
       cgeo(list,crownGeo,pick(skinOf(th)),px,h+0.46,pz,0.095,0.105,0.095,0,yaw,0);
       if(CR()<0.6)cgeo(list,geoBox,pick(cl),px,h+0.55,pz,0.16,0.07,0.16,0,yaw,0);
-      for(const s2 of[-1,1]){const ax=px+cs*s2*0.17,az=pz-sn*s2*0.17;
+      for(const s2 of[-1,1]){const ax=px+cs*s2*0.17,az=pz-sn*s2*0.17;CP.part=0;
         if(up)cgeo(list,geoBox,jk,ax,h+0.47,az,0.07,0.3,0.07,0,yaw,-s2*0.25);else cgeo(list,geoBox,jk,ax,h+0.2,az,0.07,0.26,0.07,0,yaw,0);}
     }
   }
@@ -2204,9 +2318,9 @@ function grandstand(i0,sd,th,CR,len=7){
   {const[x,z]=at(0,base-step/2-0.01),fx=Math.sin(yaw)*0.01,fz=Math.cos(yaw)*0.01;
    sMesh(geoBox,mat(th.ss.col),x,0.13,z,len,0.26,0.03,false,0,yaw,0);
    for(let a=-len/2+1.1;a<len/2-0.5;a+=2.2){const[bx,bz]=at(a,base-step/2-0.03);sMesh(adPlane,adTex(th.ss.text,th.ss.col,th.ss.col2),bx+fx,0.13,bz+fz,1.9,0.24,1,false,0,yaw,0);}}
-  const m=new THREE.Mesh(mergeGeometries(list),new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.85}));
+  const m=new THREE.Mesh(mergeGeometries(list),crowdMat());
   m.castShadow=true;m.receiveShadow=true;world.add(m);list.forEach(g=>g.dispose());
-  crowds.push({mesh:m,s:i0*DS,ph:CR()*6,e:0});
+  crowds.push({mesh:m,s:i0*DS,ph:CR()*6,e:0,d:0,sd,bx:0,bz:0});
   for(let a=-len/2;a<=len/2;a+=1)for(let o=base;o<=base+rows*step;o+=0.8)crowdAt.push(at(a,o));
   return true;
 }
@@ -2251,7 +2365,7 @@ function buildWorld(id){
   sun.intensity=th.sunI||2.5;hemi.intensity=th.hemiI||1.1;const sd=th.sunDir||[-14,26,12];SUNOFF.set(sd[0],sd[1],sd[2]);
   headL.intensity=th.night?HEAD_I:0;headBeam.visible=!!th.night;lightPools=[];if(typeof setHeadGlow==="function")setHeadGlow(!!th.night);gripK=th.grip||1;snowPts.visible=!!th.snow;rainSeg.visible=!!th.rain;postGrade(id);
   sun.color.setHex(th.sun);hemi.color.setHex(th.hemiSky);hemi.groundColor.setHex(th.hemiGround);
-  document.body.style.background=th.sky;
+  document.body.style.background=th.sky;setSky(th);
   const wc=worldCache[id];
   if(wc){({L,N,DS,SP,TX,TZ,NX,NZ,START,FIN,CPS,CURV,BX0,BX1,BZ0,BZ1,hash,Y,GY,KY,HY,HMAP,SW,GA,BR1,BR2,LAPEND,SPL0,SPL1,BK,ZN}=wc.g);TUN=th.tunnel||null;crowds=wc.crowds;crowdAt=wc.crowdAt;signAt=wc.signAt;world=wc.world;scene.add(world);return;}
   world=new THREE.Group();scene.add(world);sceneLakes=[];
@@ -2327,6 +2441,7 @@ function buildWorld(id){
   TUN=null;buildTunnel(th);zoneOverlays(th);
   buildPools();
   if(SPL0>=0)riverCrossing(th);
+  grassTufts(th);
   if(th.scenery==='japan'&&!th.superSpecial)leafPatch();
   if(th.scenery==='kenya'&&!th.superSpecial)rhinoScene();
   if(th.scenery==='wales')sheepScene();
@@ -2748,6 +2863,55 @@ function groundH(x,z){
   return (h[k]*(1-tx)+h[k+1]*tx)*(1-tz)+(h[k+n]*(1-tx)+h[k+n+1]*tx)*tz;
 }
 function trackY(s){return HY?sample(s).y:0;}
+// Ruohotupsut ja kukat tienvarressa: yksi instanssimalli tupsuille ja toinen kukille, jotka huojuvat tuulessa.
+// Laji ja värit maan mukaan: Suomessa vihreää ja niittykukkia, Walesissa saniaista ja kanervaa, Keniassa kuivaa kultaista heinää,
+// Ruotsissa ja Montella kuivia korsia lumen läpi, Japanissa susukia, Sisteronissa kuivaa talviheinää
+const GRASS={
+  finland:{c:['#5e8f35','#78a83f','#8fb84e','#6b9a3a'],h:0.38,d:1.0,f:['#f6f3ea','#f5d23a','#8f5fd0','#f6f3ea','#e9a0c8'],fp:0.18},
+  wales:{c:['#5f8a35','#74983f','#9a7a3a','#a8873f'],h:0.48,d:1.0,f:['#f2d43a','#b06fc4','#c58ad2'],fp:0.12},
+  kenya:{c:['#c9a45e','#d8b96e','#b8904d','#e2c784'],h:0.5,d:0.8,f:['#e85d3a','#f4f1e6'],fp:0.03},
+  sweden:{c:['#a89670','#c2b088','#8f7e5c'],h:0.42,d:0.35,f:[],fp:0},
+  monte:{c:['#9c8e6c','#b5a67f'],h:0.38,d:0.25,f:[],fp:0},
+  sisteron:{c:['#9a9468','#b2a97a','#7f7d56','#a39a6a'],h:0.36,d:0.8,f:['#9c86c8'],fp:0.03},
+  japan:{c:['#6e9a3e','#86ad4c','#cbbf9c','#d7c9a6'],h:0.6,d:0.65,f:['#f4f1e6'],fp:0.04},
+};
+const grassMats={};
+function grassMat(flower){const k=flower?'f':'g';if(grassMats[k])return grassMats[k];
+  const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.9,side:THREE.DoubleSide});
+  m.onBeforeCompile=sh=>{cloudPatch(sh);sh.uniforms.uWind=windU;sh.vertexShader='uniform float uWind;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+    `#include <begin_vertex>
+{vec2 ip=vec2(instanceMatrix[3][0],instanceMatrix[3][2]);float t=${flower?'1.0':'clamp(position.y/0.6,0.0,1.0)'};float ph=ip.x*0.6+ip.y*0.45;
+ float gust=0.7+0.3*sin(uWind*0.5+ip.x*0.05);transformed.x+=sin(uWind*2.2+ph)*0.07*t*t*gust;transformed.z+=cos(uWind*1.8+ph*1.3)*0.05*t*t*gust;}`);};
+  m.customProgramCacheKey=()=>'grass'+k;return grassMats[k]=m;}
+function tuftGeo(R){   // 10 korrenterää eri suuntiin, tyvi tumma ja kärki vaalea
+  const pos=[],col=[];
+  for(let b=0;b<10;b++){const a=b/10*6.283+R()*0.6,lean=0.18+R()*0.3,h=0.5+R()*0.55,w=0.06+R()*0.035,cx=Math.cos(a),cz=Math.sin(a),px=-cz,pz=cx,ox=cx*0.03,oz=cz*0.03;
+    pos.push(ox-px*w,0,oz-pz*w, ox+px*w,0,oz+pz*w, ox+cx*lean*h,h,oz+cz*lean*h);col.push(0.62,0.62,0.62,0.62,0.62,0.62,1.08,1.08,1.08);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
+  // normaalit ylöspäin, jotta korret valaistuvat tasaisesti eivätkä vilku
+  const n=g.attributes.normal;for(let k=0;k<n.count;k++)n.setXYZ(k,0,1,0);return g;
+}
+const flowerGeo=new THREE.OctahedronGeometry(0.06,0);{const c=new Float32Array(flowerGeo.attributes.position.count*3).fill(1);flowerGeo.setAttribute('color',new THREE.BufferAttribute(c,3));}
+function grassTufts(th){
+  const P=GRASS[th.superSpecial&&th.scenery!=='wales'?'_':th.scenery];if(!P)return;
+  const RR=mulberry32(th.seed*613+5),dens=P.d*(gfxLevel==='low'?0.45:gfxLevel==='high'?1.25:1);
+  const T=[],F=[],dummy=new THREE.Object3D(),col=new THREE.Color();
+  const ok=(x,z,s)=>{if(distTrack(x,z,6)<HW+0.32||nearCrowd(x,z,1.1))return false;if(TUN&&s>TUN[0]-4&&s<TUN[1]+4)return false;
+    if(SW>0&&s<SW)return false;for(const l of sceneLakes)if(Math.hypot(x-l.x,z-l.z)<l.r*1.2+0.6)return false;if(SPL0>=0&&s>SPL0-5&&s<SPL1+5)return false;return true;};
+  for(let s=Math.max(0,START-12);s<L-1;s+=0.42){const i=sIdx(s);
+    for(const sd of[-1,1]){let n=Math.floor(dens*2.4+RR());
+      while(n-->0){const far=RR()<0.25,o=HW+0.38+(far?1.5+RR()*6:Math.pow(RR(),1.6)*2.6),j=Math.max(0,Math.min(N-1,i+Math.round((RR()-.5)*0.4/DS)));
+        const x=SP[j].x+NX[j]*sd*o+(RR()-.5)*0.3,z=SP[j].z+NZ[j]*sd*o+(RR()-.5)*0.3;if(!ok(x,z,s))continue;
+        T.push([x,z,P.h*(0.65+RR()*0.7)*(far?1.15:1),RR()*6.28,P.c[RR()*P.c.length|0],0.82+RR()*0.3]);
+        if(P.fp&&RR()<P.fp)F.push([x+(RR()-.5)*0.08,z+(RR()-.5)*0.08,P.h*(0.7+RR()*0.4),P.f[RR()*P.f.length|0]]);}}}
+  if(!T.length)return;
+  const im=new THREE.InstancedMesh(tuftGeo(mulberry32(th.seed+3)),grassMat(false),T.length);im.receiveShadow=true;im.castShadow=false;
+  T.forEach(([x,z,h,r,c,b],k)=>{dummy.position.set(x,HY?groundH(x,z)-0.02:0,z);dummy.rotation.set(0,r,0);dummy.scale.set(h*1.9,h,h*1.9);dummy.updateMatrix();im.setMatrixAt(k,dummy.matrix);im.setColorAt(k,col.set(c).multiplyScalar(b));});
+  im.instanceMatrix.needsUpdate=true;im.computeBoundingSphere();im.userData.ribbon=true;world.add(im);
+  if(F.length){const fm=new THREE.InstancedMesh(flowerGeo,grassMat(true),F.length);fm.castShadow=false;
+    F.forEach(([x,z,h,c],k)=>{dummy.position.set(x,(HY?groundH(x,z):0)+h,z);dummy.rotation.set(RR(),RR(),0);dummy.scale.setScalar(0.8+RR()*0.5);dummy.updateMatrix();fm.setMatrixAt(k,dummy.matrix);fm.setColorAt(k,col.set(c));});
+    fm.instanceMatrix.needsUpdate=true;fm.computeBoundingSphere();fm.userData.ribbon=true;world.add(fm);}
+}
 function applyTerrain(th){
   HMAP=null;if(!HY)return;
   const x0=BX0-HM_PAD,z0=BZ0-HM_PAD,nx=Math.ceil((BX1-BX0+2*HM_PAD)/HM_R)+1,nz=Math.ceil((BZ1-BZ0+2*HM_PAD)/HM_R)+1;
@@ -2795,6 +2959,7 @@ function applyTerrain(th){
     if(ident&&o.isMesh){
       const g=o.geometry,pa=g.attributes.position;
       for(let k=0;k<pa.count;k++)pa.setY(k,pa.getY(k)+groundH(pa.getX(k),pa.getZ(k)));
+      const aP=g.attributes.aP,aQ=g.attributes.aQ;if(aP&&aQ){for(let k=0;k<aQ.count;k++)aQ.setZ(k,groundH(aP.getX(k),aP.getY(k)));aQ.needsUpdate=true;}
       pa.needsUpdate=true;g.computeBoundingSphere();g.computeBoundingBox();return;}
     if(ident&&!o.isMesh){for(const c of o.children)lift(c);return;}
     o.position.y+=groundH(o.position.x,o.position.z);
@@ -3095,8 +3260,46 @@ function makeCar(color,ghost,type='coupe'){
 }
 let carMesh=null;
 const ghostMeshes={},rivalMeshes={};
+// Auton likaantuminen (vain ulkonäkö): kuraa, pölyä, lunta tai suolaa kertyy ajon aikana alhaalta ylöspäin epätasaisina läiskinä.
+// Määrä kasvaa ajetun matkan mukaan, nopeammin muta-, hiekka- ja lumiosuuksilla sekä vesiläpiajossa. Nollautuu jokaisen ajon alussa.
+const DIRT={u:{uDirt:{value:0},uDirtCol:{value:new THREE.Color('#5a4630')},uCarInv:{value:new THREE.Matrix4()},uSeed:{value:0}},amt:0,lastS:0};
+const DIRT_C={kaupunki:['#57524b',0.35],suomi:['#8b7456',0.75],ruotsi:['#e9eef3',0.7],kenia:['#b07a4e',0.85],monte:['#8f8c84',0.5],wales:['#5e4a30',0.95]};
+function dirtTheme(){const th=THEMES[trackId]||{},c=DIRT_C[th.country||trackId]||['#7a6a55',0.6];return[c[0],c[1]*(th.superSpecial?0.45:1)];}
+function patchDirt(m,k=1){
+  m.onBeforeCompile=sh=>{cloudPatch(sh);Object.assign(sh.uniforms,DIRT.u);sh.uniforms.uDK={value:k};
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform mat4 uCarInv;varying vec3 vDP;').replace('#include <project_vertex>','#include <project_vertex>\nvDP=(uCarInv*modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
+uniform float uDirt,uSeed,uDK;uniform vec3 uDirtCol;varying vec3 vDP;float dm=0.0;
+float dh(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
+float dn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+  return mix(mix(mix(dh(i),dh(i+vec3(1,0,0)),f.x),mix(dh(i+vec3(0,1,0)),dh(i+vec3(1,1,0)),f.x),f.y),mix(mix(dh(i+vec3(0,0,1)),dh(i+vec3(1,0,1)),f.x),mix(dh(i+vec3(0,1,1)),dh(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
+      .replace('#include <map_fragment>',`#include <map_fragment>
+{vec3 q=vDP*vec3(9.0,7.0,9.0)+uSeed;float n=dn(q)*0.6+dn(q*2.7)*0.3+dn(q*7.0)*0.1;
+ float h=clamp(vDP.y/0.5,0.0,1.0);   // alaosa likaantuu ensin, katto viimeisenä
+ float sp=step(0.8,dn(vDP*38.0+uSeed))*smoothstep(0.75,0.1,h)*min(1.0,uDirt*2.5);   // roiskepilkut
+ float edge=uDirt*1.0-h*1.25+(n-0.5)*1.1;dm=max(smoothstep(-0.05,0.3,edge)*0.8,sp*0.7)*uDK*min(1.0,uDirt*3.0);
+ diffuseColor.rgb=mix(diffuseColor.rgb,uDirtCol*(0.82+n*0.3),dm*0.9);}`)
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,0.95,dm);')
+      .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,0.0,dm);');};
+  m.customProgramCacheKey=()=>'dirt'+k;
+}
+function dirtCar(g){   // jaetut materiaalit kloonataan, ettei lika tartu maisemaan; valot ja ikkunat likaantuvat vähemmän
+  const done=new Map();
+  g.traverse(o=>{if(!o.isMesh)return;let m=o.material;if(done.has(m)){o.material=done.get(m);return;}
+    const shared=Object.values(mats).includes(m),nm=shared?m.clone():m,emis=nm.emissive&&nm.emissiveIntensity>0.3&&nm.emissive.getHex()!==0;
+    if(emis){done.set(m,nm);return;}
+    patchDirt(nm,nm.metalness>0.3&&nm.roughness<0.2?0.25:1);done.set(m,nm);o.material=nm;});
+}
+function dirtReset(){const[c]=dirtTheme();DIRT.amt=0;DIRT.u.uDirt.value=0;DIRT.u.uDirtCol.value.set(c);DIRT.u.uSeed.value=Math.random()*50;DIRT.lastS=car?car.s:0;}
+function dirtUpdate(){
+  if(!carMesh)return;carMesh.updateMatrixWorld();DIRT.u.uCarInv.value.copy(carMesh.matrixWorld).invert();
+  if(state==='race'){const ds=Math.max(0,car.s-DIRT.lastS);DIRT.lastS=car.s;if(ds>0&&ds<5){const[,mx]=dirtTheme();let k=mx/Math.max(150,FIN-START);
+    let z=null;if(ZN)for(const q of ZN)if(car.s>=q[0]&&car.s<q[1]){z=q;break;}if(z)k*=4;if(car.s>SPL0&&car.s<SPL1)k*=25;if(car.crashT>0)k*=6;
+    DIRT.amt=Math.min(1,DIRT.amt+ds*k);}}
+  DIRT.u.uDirt.value+=(DIRT.amt-DIRT.u.uDirt.value)*0.1;
+}
 function ghostOf(store,type,color){if(!store[type]){store[type]=makeCar(color,true,type);store[type].visible=false;}return store[type];}
-function setCarMesh(){if(carMesh)scene.remove(carMesh);carMesh=makeCar(CARS[carId].color,false,carId);}
+function setCarMesh(){if(carMesh)scene.remove(carMesh);carMesh=makeCar(CARS[carId].color,false,carId);dirtCar(carMesh);}
 
 // ---------- Pelilogiikka: auto kulkee valmista reittiä, pelaaja säätää vain vauhtia ----------
 const COAST=2, GRIP=8, PHYS='2', PRE=180;
@@ -3270,7 +3473,7 @@ function emitSmoke(x,z,strength,col,up=0){
   p.sp.material.color.set(col||THEMES[trackId].dust||'#ecebe8');
   p.life=0;p.max=0.6+Math.random()*0.5;p.s0=0.4+strength*0.25;p.s1=1.3+strength*1.0;p.a=0.2+0.2*strength;p.sp.visible=true;
 }
-let spAcc=0,wasWet=false,mudAcc=0;
+let spAcc=0,wasWet=false,mudAcc=0,rsAcc=0;
 // Lentävät kivet: soralla takarenkaista sinkoaa kiviä kiihdytyksessä ja sladissa, lumella lumipaakkuja ja mudassa mutaa.
 // Kivet putoavat painovoiman mukana ja pomppaavat kerran maasta.
 const STN=160,stn=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.07,0),new THREE.MeshStandardMaterial({roughness:0.9}),STN);
@@ -3327,6 +3530,9 @@ function updateSmoke(dt){
     while(spAcc>=1){spAcc-=1;for(const side of[-1,1]){const lx=side*0.42*CS,lz=(Math.random()-.3)*0.6*CS;emitSmoke(car.x+lx*ch+lz*sh,car.z-lx*sh+lz*ch,0.9,Math.random()<.5?'#e9f3f6':'#c9dbe0',2.2);}}
   }else spAcc=0;
   wasWet=inW&&car.v>1;
+  // Sateessa märältä tieltä nousee renkaista hienoa vesisumua vauhdin mukaan
+  if(THEMES[trackId].rain&&car.crashT===0&&(state==='race'||state==='done')&&car.v>4){rsAcc+=dt*14*Math.min(1,(car.v-4)/6)*GFX[gfxLevel].smoke;const sh=Math.sin(car.h),ch=Math.cos(car.h);
+    while(rsAcc>=1){rsAcc-=1;const sd=Math.random()<.5?-1:1,lx=sd*0.32*CS,lz=-0.42*CS;emitSmoke(car.x+lx*ch+lz*sh,car.z-lx*sh+lz*ch,0.45,Math.random()<.5?'#d9e1e5':'#bfc9ce',0.5);}}else rsAcc=0;
   // Mutalammikko: renkaista roiskuu ruskeaa mutaa
   {const th=THEMES[trackId];if(th.zones&&car.crashT===0&&(state==='race'||state==='done')&&car.v>3){const z=th.zones.find(z=>z[3]==='mud'&&car.s>=START+(FIN-START)*z[0]&&car.s<START+(FIN-START)*z[1]);
     if(z){mudAcc+=dt*30*Math.min(1,car.v/9)*GFX[gfxLevel].smoke;const sh=Math.sin(car.h),ch=Math.cos(car.h);while(mudAcc>=1){mudAcc-=1;const sd=Math.random()<.5?-1:1,lx=sd*0.42*CS,lz=-0.3*CS;emitSmoke(car.x+lx*ch+lz*sh,car.z-lx*sh+lz*ch,0.7,Math.random()<.5?'#5a4634':'#6e5a44',1.2);}}}}
@@ -3348,7 +3554,7 @@ function startRace(){
   if(!duelUseTry())return;
   if(state==='race')addStat('dist',Math.max(0,car.s-START));addStat('runs');
   try{leafReset();rhinoReset();hareReset();mooseReset();sheepReset();}catch(e){}
-  runCrashed=false;runLean=false;runStuck=false;tunDone=false;airSteps=0;airCounted=false;resetCar();clearSkids();clearSmoke();splits=[];rec=[];lastCode=-1;acc=0;finalTime=0;
+  runCrashed=false;runLean=false;runStuck=false;tunDone=false;airSteps=0;airCounted=false;resetCar();dirtReset();clearSkids();clearSmoke();splits=[];rec=[];lastCode=-1;acc=0;finalTime=0;
   bestGhost=best?simulate(best.inputs).frames:null;
   $('shareBox').hidden=true;
   state='count';litShown=-1;$('menu').classList.add('hide');$('laps').textContent='';
@@ -3590,7 +3796,7 @@ function carousel(el,dotsEl,attr,cur,commit,onNear){
 carousel($('tracks'),$('tdots'),'t',()=>curCountry(),id=>selectTrack(stageSel(id)),c=>renderStages(c));
 function selectTrack(id){
   buildWorld(id);try{localStorage.setItem('poytaralli-track',trackId);stageMem[curCountry()]=trackId;localStorage.setItem('sladi-stage',JSON.stringify(stageMem));}catch(err){}
-  best=loadBest();state='menu';resetCar();clearSkids();clearSmoke();$('result').innerHTML='';setStart('Aja');$('laps').textContent='';
+  best=loadBest();state='menu';resetCar();dirtReset();clearSkids();clearSmoke();$('result').innerHTML='';setStart('Aja');$('laps').textContent='';
   $('shareBox').hidden=true;renderTracks();renderCars();renderMedals();renderChallengeBtn();chaseCam(0,true);if(typeof lbLoad==='function')lbLoad();
 }
 function onTrackClick(e){
@@ -4161,10 +4367,15 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='1.0.28';
+const APP_VERSION='1.0.33';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'3.12.2026',v:'1.0.28',items:[
+  {d:'3.12.2026',v:'1.0.33',items:[
+    'Märkä tie sateessa: tien pinta kiiltää ja heijastaa taivasta, tiellä on lätäköitä, joihin sadepisarat tekevät renkaita, ja renkaista nousee vesisumua vauhdin mukaan.',
+    'Uusi taivas: liukuväri horisontista ylös, aurinko hehkuineen, hitaasti liikkuvat pilvet ja yön EK:illa tähdet. Päivällä pilvien varjot liukuvat maiseman, tien ja auton yli. Sateella taivas on pilvinen ja harmaa. Kun ajat kohti matalaa aurinkoa, ruudulle tulee häikäisy.',
+    'Tienvarsille ruohotupsuja ja kukkia, jotka huojuvat tuulessa: Suomessa vihreää heinää ja niittykukkia, Walesissa saniaista ja kanervaa, Keniassa kuivaa kultaista heinää, Japanissa susukiheinää, Sisteronissa kuivaa talviheinää sekä Ruotsissa ja Turinilla kuivia korsia lumen läpi.',
+    'Yleisö reagoi: kun auto lähestyy, katsojat hyppivät kukin omaan tahtiinsa ja heiluttavat käsiä ja lippuja. Jos sladaat heitä kohti tai ajat ulos lähellä, he väistävät taaksepäin.',
+    'Auto likaantuu ajon aikana: Walesissa kuraa, Keniassa punertavaa pölyä, Ruotsissa lunta, Suomessa sorapölyä ja Monte Carlossa suolaa. Lika kertyy alhaalta ylöspäin, ja muta-, hiekka- ja lumiosuudet, vesiläpiajo sekä ulosajot likaavat nopeammin. Jokainen ajo alkaa puhtaalla autolla.',
     'Haasteet selkeämmiksi: tyhjät osiot piilossa, tulos muodossa "Voitit 35,53 s", molempien ajat nimillä, EK-tieto yhdellä rivillä ja vanhentuneet kisat kokoon taitettuina. Ratkenneesta kisasta saa ↻ Uusinta- tai Revanssi-napilla heti uuden kisan samalle kaverille.',
     'Tulos selkeämmäksi: kun mitali jäi niukasti, ero näytetään kerran "Läheltä piti" -rivillä eikä enää kolmesti. Aja uudestaan -napissa lukee nyt esim. "Kultaan 0:40,0 (puuttuu 0,18 s)".',
     'Melkein!-uusinta: jos ajo jää alle 0,5 s mitalista, maaliruutuun tulee iso "Yritä uudelleen" -nappi, josta pääset suoraan samalle EK:lle uudestaan.',
@@ -5236,6 +5447,7 @@ function iloUpdate(){
 }
 function updateVisuals(){
   try{iloUpdate();}catch(e){}
+  try{dirtUpdate();}catch(e){}
   {const th=THEMES[trackId],inT=TUN&&car.s>TUN[0]-1&&car.s<TUN[1]+1&&state!=='menu';tunK+=((inT?1:0)-tunK)*0.08;
    if(TUN||tunK>0.001){   // ympäröivä maailma pysyy valoisana, tunnelissa vain ajovalot syttyvät ja tunnelin tie on tumma
      const on=!!th.night||tunK>0.3;headBeam.visible=on;headL.intensity=th.night?HEAD_I:HEAD_I*tunK;setHeadGlow(on);}}
@@ -5322,12 +5534,15 @@ let crowdT=0;
 function updateCrowds(dt){
   crowdT+=dt;const live=state==='race'||state==='count'||state==='done';
   for(const c of crowds){
-    const want=live&&Math.abs(car.s-c.s)<9?1:0;c.e+=(want-c.e)*Math.min(1,dt*4);
-    c.mesh.position.y=c.e>0.01?Math.abs(Math.sin(crowdT*8+c.ph))*0.14*c.e:0;
+    const near=Math.abs(car.s-c.s),want=live&&near<9?1:0;c.e+=(want-c.e)*Math.min(1,dt*4);
+    // Väistö: auto sladaa yleisön puolelle tai ajaa ulos lähellä, tai kova vauhti aivan vierestä
+    const toward=car.lat*c.sd,dz=live&&near<7?(car.crashT>0&&near<6?1:toward>0.7?Math.min(1,(toward-0.7)*1.6+0.4):car.v>9&&near<3?0.25:0):0;
+    c.d+=(dz-c.d)*Math.min(1,dt*(dz>c.d?9:1.5));
+    const u=c.mesh.material.userData.u;if(u){u.uT.value=crowdT;u.uE.value=c.e;u.uD.value=c.d;u.uB.value.set(c.bx,c.bz);}
     // Kameroiden salamat, kun auto lähestyy
     if(live&&car.crashT===0&&Math.abs(car.s-c.s)<14&&Math.random()<dt*2.2){
       const g=c.mesh.geometry;if(!g.boundingBox)g.computeBoundingBox();const b=g.boundingBox;
-      flashAt(b.min.x+(b.max.x-b.min.x)*Math.random(),b.max.y-0.12+c.mesh.position.y,b.min.z+(b.max.z-b.min.z)*Math.random());}
+      flashAt(b.min.x+(b.max.x-b.min.x)*Math.random(),b.max.y-0.12,b.min.z+(b.max.z-b.min.z)*Math.random());}
   }
 }
 // Salamat: pieni kirkas välähdys yleisön keskeltä
