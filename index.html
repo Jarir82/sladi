@@ -781,7 +781,7 @@ const EKX=x=>x.replace(/^EK(\d)/,'SS$1');
  [/^EK(\d)$/,'SS$1'],
  [/^Aloita kausi: (.+)$/,'Start season: $1'],[/^Jaa mestaruus$/,'Share championship'],[/^Jaa tulos$/,'Share result'],[/^Uusi luokka avattu: (.+)$/,'New class unlocked: $1'],[/^EK:n (\d+)\. · rallin (.+)$/,'Stage P$1 · rally P$2'],
  [/^ohitti aikasi$/,'beat your time by'],
- [/^Pronssiin (.+)$/,'Bronze $1'],[/^Hopeaan (.+)$/,'Silver $1'],[/^Kultaan (.+)$/,'Gold $1'],[/^Tavoite: pronssi (.+)$/,'Target: bronze $1'],[/^Kulta ajettu · ennätys (.+)$/,'Gold earned · best $1'],
+ [/^Pronssiin (.+)$/,'Bronze $1'],[/^Hopeaan (.+)$/,'Silver $1'],[/^(Pronssiin|Hopeaan|Kultaan) (.+) \(puuttuu (.+)\)$/,(m,a,b,c)=>({Pronssiin:'Bronze',Hopeaan:'Silver',Kultaan:'Gold'})[a]+' '+b+' ('+c+' to go)'],[/^Kultaan (.+)$/,'Gold $1'],[/^Tavoite: pronssi (.+)$/,'Target: bronze $1'],[/^Kulta ajettu · ennätys (.+)$/,'Gold earned · best $1'],
  [/^(\d+) p$/,'$1 pts'],
  [/^(\d+) pistettä$/,'$1 points'],
  [/^· \+(\d+) pistettä$/,'· +$1 points'],
@@ -3410,7 +3410,7 @@ function finish(t){
   const runMedal=medalFor(total,trackId,carId),newMedal=medalFor(best.total,trackId,carId);
   let mline='';
   if(newMedal&&newMedal!==oldMedal){const mg=medalTimes(trackId,carId)[newMedal]-total;mline=`<div class="mline">${md(newMedal)}Ansaitsit ${MEDAL_NAME[newMedal]}mitalin!${mg<0.1?` <small class="tight">vain ${gapTxt(mg)} marginaalilla</small>`:''}</div>`;}
-  else if(medalTimes(trackId,carId)){const mt=medalTimes(trackId,carId),next=MEDALS.find(k=>MEDALS.indexOf(k)>MEDALS.indexOf(newMedal||'')&&best.total>mt[k]);if(next)mline=`<div class="mline q">Seuraava: ${md(next)}${MEDAL_NAME[next]} ${fmt(mt[next],1)} (${sfmt(best.total-mt[next])} s)</div>`;else if(runMedal==='gold')mline=`<div class="mline">${md('gold')}Kulta-ajo!</div>`;}
+  else if(medalTimes(trackId,carId)){const mt=medalTimes(trackId,carId),next=MEDALS.find(k=>MEDALS.indexOf(k)>MEDALS.indexOf(newMedal||'')&&best.total>mt[k]);if(next&&best.total-mt[next]>0.6)mline=`<div class="mline q">Seuraava: ${md(next)}${MEDAL_NAME[next]} ${fmt(mt[next],1)} (${sfmt(best.total-mt[next])} s)</div>`;else if(runMedal==='gold')mline=`<div class="mline">${md('gold')}Kulta-ajo!</div>`;}
   const rows=splits.map((t,i)=>`<li>${(i+1)*25} %<span>${fmt(t)}</span></li>`).join('')+`<li>Maali<span>${fmt(total)}</span></li>`;
   let vs='';
   if(rival){const d=total-rival.time,nm=esc(rival.name);vs=d<0?`<div class="vs win">Voitit haastajan ${nm} ${sfmt(d).slice(1)} s!</div>`:`<div class="vs lose">${nm} oli ${sfmt(d).slice(1)} s nopeampi. Yritä uudestaan!</div>`;}
@@ -3964,7 +3964,7 @@ function startGoal(){
   const b=best?best.total:null,next=MEDALS.find(k=>b==null||b>mt[k]&&MEDALS.indexOf(k)>MEDALS.indexOf(medalFor(b,trackId,carId)||''));
   if(b==null)return `Tavoite: ${md('bronze')}pronssi ${fmt(mt.bronze,1)}`;
   if(!next)return `${md('gold')}Kulta ajettu · ennätys ${fmt(b,2)}`;
-  return `${md(next)}${GOAL_TO[next]} ${fmt(mt[next],1)} · −${(b-mt[next]).toFixed(1).replace('.',DEC)} s`;
+  return `${md(next)}${GOAL_TO[next]} ${fmt(mt[next],1)} (puuttuu ${(b-mt[next]).toFixed(2).replace('.',DEC)} s)`;
 }
 function setStart(main){const st=$('start');st.dataset.m=main;st.innerHTML=`<span>${esc(main)}</span><small>${startGoal()}</small>`;}
 function renderChallengeBtn(){
@@ -4152,10 +4152,11 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='1.0.26';
+const APP_VERSION='1.0.27';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'3.12.2026',v:'1.0.26',items:[
+  {d:'3.12.2026',v:'1.0.27',items:[
+    'Tulos selkeämmäksi: kun mitali jäi niukasti, ero näytetään kerran "Läheltä piti" -rivillä eikä enää kolmesti. Aja uudestaan -napissa lukee nyt esim. "Kultaan 0:40,0 (puuttuu 0,18 s)".',
     'Melkein!-uusinta: jos ajo jää alle 0,5 s mitalista, maaliruutuun tulee iso "Yritä uudelleen" -nappi, josta pääset suoraan samalle EK:lle uudestaan.',
     'Historic- ja F-ryhmän kultarajat kiristetty kaikilla 18 EK:lla samalla tavalla kuin A-ryhmän. Jos aiempi aikasi ei enää riitä kultaan, mitali muuttuu hopeaksi.',
     'A-ryhmän kultarajat kiristetty kaikilla 18 EK:lla, keskimäärin noin 7 %. Uudet rajat on laskettu tarkemmalla botilla, joka käyttää täydellistä lähtöä ja ajaa mutkat pidon rajalla. Jos aiempi aikasi ei enää riitä kultaan, mitali muuttuu hopeaksi.',
