@@ -353,8 +353,9 @@ section.camp .freeonly{display:none!important}
 .wkeys{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0}.wkeys span{display:flex;flex-direction:column;gap:2px;background:#1a1d24;border:1px solid #2a2f39;border-radius:14px;padding:10px 6px;font-size:13px;color:#9aa1ad}
 .wkeys b{font-size:17px}.wkeys .g{color:#43d17a}.wkeys .r{color:#ff6a55}
 .welcome .cta{width:100%;font-size:20px;min-height:58px}.welcome .link{background:none;border:0;color:#9aa1ad;font:600 14px Rubik,sans-serif;padding:8px;min-height:44px;cursor:pointer}
-#coach{position:absolute;left:50%;top:max(118px,calc(env(safe-area-inset-top) + 108px));transform:translate(-50%,-8px);max-width:min(88vw,380px);background:rgba(15,17,21,.86);border:1px solid rgba(255,210,63,.55);color:#fff;border-radius:16px;padding:10px 16px;font-size:16px;font-weight:700;text-align:center;line-height:1.3;pointer-events:none;opacity:0;transition:opacity .2s,transform .2s;z-index:4;backdrop-filter:blur(4px)}
-#coach.show{opacity:1;transform:translate(-50%,0)}#coach .g{color:#43d17a}#coach .r{color:#ff6a55}#coach small{display:block;font-weight:500;font-size:13px;color:#c9ced8;margin-top:2px}
+#coach{position:absolute;left:50%;top:40%;transform:translate(-50%,-8px);width:max-content;max-width:min(90vw,420px);background:rgba(15,17,21,.88);border:2px solid rgba(255,210,63,.6);color:#fff;border-radius:20px;padding:14px 22px;font-size:20px;font-weight:700;text-align:center;line-height:1.3;pointer-events:none;opacity:0;transition:opacity .2s,transform .2s;z-index:4;backdrop-filter:blur(4px)}
+#coach.show{opacity:1;transform:translate(-50%,0)}#coach .g{color:#43d17a}#coach .r{color:#ff6a55}#coach .cgo{display:block;font-style:normal;font-weight:700;font-size:13px;color:#ffd23f;margin-top:8px;animation:cgo 1.2s ease-in-out infinite}@keyframes cgo{50%{opacity:.45}}
+#coach small{display:block;font-weight:500;font-size:15px;color:#c9ced8;margin-top:2px}
 .ctip{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:rgba(255,210,63,.1);border:1px solid rgba(255,210,63,.35);font-size:14px;line-height:1.4;color:#f1f3f6;text-align:left}
 .intro{position:fixed;inset:0;z-index:8;background:radial-gradient(120% 60% at 50% -10%,rgba(255,210,63,.09),transparent 60%),#0f1115;display:flex;flex-direction:column;color:#fff}
 .iskip{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;z-index:2;background:none;border:0;color:#9aa1ad;font:600 15px Rubik,sans-serif;padding:10px;cursor:pointer;min-height:44px}
@@ -4508,10 +4509,11 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='1.0.43';
+const APP_VERSION='1.0.45';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'4.12.2026',v:'1.0.43',items:[
+  {d:'4.12.2026',v:'1.0.45',items:[
+    'Valmentajan vinkki pysäyttää ajon, ja ajo jatkuu, kun painat kaasua tai jarrua.',
     'Uusi aloitus: ensimmäisellä avauksella yksi tervetuloruutu ja suoraan ajamaan Suomen EK1:lle. Valmentaja neuvoo kolmella ensimmäisellä ajolla (kaasu, jarrutus ennen tiukkaa mutkaa, pitomittari, ulosajo). Jos peli avataan ensimmäistä kertaa kaverin kisalinkistä tai kutsusta, ruutu kertoo kuka haastaa tai kutsui ja vie suoraan kisaan.',
     'Maiden avaamisjärjestys: Japani ja Suomi ovat auki heti. Ruotsi aukeaa 4, Kenia 10, Monte Carlo 18 ja Wales 28 mitalipisteellä (pronssi 1, hopea 2, kulta 3). Maat, joilla olet jo ajanut, pysyvät auki. MM-kaudella voi ajaa kaikki maat, ja kun ajat maan rallin maaliin, maa aukeaa myös vapaaseen ajoon. Kaverin kaksintaistelut voi ajaa aina.',
     'Oma lippu: maa tunnistetaan puhelimen kieliasetuksesta, ja sen voi vaihtaa Profiilissa. Lippu näkyy nimen vieressä toplistoilla, kaverilistassa, MM-kauden taulukossa ja jaettavassa tuloskuvassa.',
@@ -4721,10 +4723,13 @@ $('welGo').addEventListener('click',()=>{closeWelcome();showTab('aja');
   setTimeout(()=>{if(state==='menu'||state==='done')startRace();},60);});
 $('welHow').addEventListener('click',()=>{closeWelcome();openIntro();});
 // Valmentaja: vinkit ensimmäisillä kolmella ajolla
-const COACH_K='sladi-coach';let coachOn=false,coachFirst=false,coachT=0,coachMsg='',coachSeen={},coachHold=0;
+const COACH_K='sladi-coach';var coachPaused=false;let coachOn=false,coachFirst=false,coachT=0,coachMsg='',coachSeen={},coachHold=0,coachPG=false,coachPB=false;
 const coachN=()=>{try{return +localStorage.getItem(COACH_K)||0;}catch(e){return 9;}};
-function coachShow(html,sec){const el=$('coach');if(coachMsg!==html){el.innerHTML=html;coachMsg=html;}el.classList.add('show');coachT=sec||2.2;}
-function coachHide(){$('coach').classList.remove('show');coachMsg='';coachT=0;}
+// Vinkki pysäyttää ajon; jatkuu, kun pelaaja painaa kaasua tai jarrua (uusi painallus)
+function coachShow(html,sec,noPause){const el=$('coach'),go=noPause?'':`<em class="cgo">${L2('Jatka painamalla kaasua tai jarrua','Press throttle or brake to continue')}</em>`;
+  if(coachMsg!==html){el.innerHTML=html+go;coachMsg=html;}el.classList.add('show');coachT=sec||2.2;
+  if(!noPause&&(state==='race'||state==='count')){coachPaused=true;coachPG=keyIn.gas||touchIn.gas;coachPB=keyIn.brake||touchIn.brake;}}
+function coachHide(){$('coach').classList.remove('show');coachMsg='';coachT=0;coachPaused=false;}
 function coachStart(){coachHide();coachSeen={};coachHold=0;coachFirst=coachN()===0;coachOn=coachN()<3&&!campRun;}
 function coachEv(e){if(!coachOn)return;if(e==='crash'){coachSeen.crash=(coachSeen.crash||0)+1;if(coachSeen.crash<=2)coachShow(L2('Liian kovaa! <span class="r">Jarruta</span> ennen mutkaa<small>Vasen puoli = jarru</small>','Too fast! <span class="r">Brake</span> before the corner<small>Left side = brake</small>'),2.6);}}
 function coachFinish(){if(!coachOn)return;coachHide();const n=coachN()+1;try{localStorage.setItem(COACH_K,String(n));}catch(e){}
@@ -4732,6 +4737,12 @@ function coachFinish(){if(!coachOn)return;coachHide();const n=coachN()+1;try{loc
     setTimeout(()=>{try{$('result').insertAdjacentHTML('beforeend',tip);}catch(e){}},0);}
   coachOn=false;}
 function coachTick(dt){
+  if(coachPaused){
+    if(state!=='race'&&state!=='count'){coachHide();return;}
+    const g=keyIn.gas||touchIn.gas,b=keyIn.brake||touchIn.brake;
+    if(g&&!coachPG||b&&!coachPB){coachPaused=false;coachHide();}
+    coachPG=g;coachPB=b;return;
+  }
   if(coachT>0){coachT-=dt;if(coachT<=0)coachHide();}
   if(!coachOn)return;
   if(state==='count'){if(!coachSeen.count){coachSeen.count=1;coachShow(L2('Pidä <span class="g">oikeaa puolta</span> pohjassa = kaasu<small>Lähde, kun valot vaihtuvat vihreiksi</small>','Hold the <span class="g">right side</span> = throttle<small>Go when the lights turn green</small>'),4);}return;}
@@ -6122,7 +6133,8 @@ function frame(now){
   lastDraw=now;
   const rawDt=(now-last)/1000,dt=Math.min(0.1,rawDt);last=now;measureFps(rawDt);
   if(optFps.checked)$('fps').textContent=Math.round(fpsShown)+' fps · '+GFX[gfxLevel].name;
-  if(state==='race'||state==='count'){acc+=dt;while(acc>=DT&&(state==='race'||state==='count')){physics();acc-=DT;if(state==='count'&&car.steps>=0)goGreen();}}
+  if(coachPaused&&(state==='race'||state==='count'))acc=0;
+  else if(state==='race'||state==='count'){acc+=dt;while(acc>=DT&&!coachPaused&&(state==='race'||state==='count')){physics();acc-=DT;if(state==='count'&&car.steps>=0)goGreen();}}
   else if(state==='done'){acc+=dt;while(acc>=DT){coast();acc-=DT;}}
   else acc=0;
   updateLaunchUI();coachTick(dt);
