@@ -288,8 +288,10 @@ section.camp .freeonly{display:none!important}
 .tcard.soon .soonlbl small{font-size:12px;font-weight:700;color:#e8ebf0;text-shadow:0 1px 6px rgba(0,0,0,.7);margin-top:4px}
 .daily{margin:0 0 10px;border-radius:16px;background:linear-gradient(135deg,rgba(255,210,63,.2),rgba(255,210,63,.04));border:1px solid rgba(255,210,63,.5);padding:10px 10px 10px 12px;display:flex;align-items:center;gap:10px}
 .daily .dl{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.daily .dk{font-size:11px;font-weight:800;letter-spacing:.08em;color:#ffd23f;text-transform:uppercase}
-.daily .dt{font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.daily .ds{font-size:13px;color:#c9ced8}.daily .ds b{color:#fff}
-.daily .dgo{flex:none;background:#ffd23f;color:#141414;border:0;border-radius:12px;font:800 16px Rubik,sans-serif;padding:0 18px;min-height:46px;cursor:pointer}
+.daily .dt{font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.daily .ds{font-size:12.5px;color:#c9ced8}.daily .ds b{color:#fff}
+.daily .dr{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px}.daily .dr small{font-size:11px;color:#9aa1ad;white-space:nowrap}
+.daily .ds{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.daily .dgo{flex:none;background:#ffd23f;color:#141414;border:0;border-radius:12px;font:800 15px Rubik,sans-serif;padding:0 14px;min-height:44px;cursor:pointer}
 .daily .dgo.done{background:#2a2f39;color:#fff}.daily .fire{color:#ff8a3d}
 .dres{margin:8px 0 0;padding:8px 10px;border-radius:12px;background:rgba(255,210,63,.12);border:1px solid rgba(255,210,63,.4);font-size:14px}
 .ovt{margin:0 0 10px;border-radius:16px;background:linear-gradient(135deg,rgba(201,49,43,.22),rgba(201,49,43,.06));border:1px solid rgba(240,90,70,.45);padding:8px 10px 8px 12px}
@@ -3900,16 +3902,21 @@ function renderDaily(){const el=$('daily');if(!el)return;const p=dailyPick(),th=
   const bits=[];if(st)bits.push(`<span class="fire">🔥 ${st} pv putki</span>`);
   if(mine)bits.push(`${DL('Paras','Best')} <b>${fmt(mine,2)}</b>`+(dRank&&dRank.me?` · <b>#${dRank.me}</b>/${dRank.total}`:''));
   else bits.push(dRank&&dRank.total?DL(`${dRank.total} ${dRank.total===1?'kuski':'kuskia'} ajanut`,`${dRank.total} ${dRank.total===1?'driver':'drivers'} so far`):DL('Aja ensimmäisenä!','Be the first!'));
-  bits.push(DL('vaihtuu ','new in ')+dailyLeft());
-  el.innerHTML=`<div class="dl"><span class="dk">📅 ${DL('Päivän haaste','Daily challenge')}</span><span class="dt">${flagOf(DCC[c]||'')} ${esc(THEMES[c].name)} · EK${ek} · ${esc(CARS[p.cid].name)}</span><span class="ds">${bits.join(' · ')}</span></div><button class="dgo${mine?' done':''}" type="button" id="dailyGo">${mine?DL('Uusi','Retry'):DL('Aja','Drive')}</button>`;
+  el.innerHTML=`<div class="dl"><span class="dk">📅 ${DL('Päivän haaste','Daily challenge')}</span><span class="dt">${flagOf(DCC[c]||'')} ${esc(THEMES[c].name)} · EK${ek} · ${esc(CARS[p.cid].name)}</span><span class="ds">${bits.join(' · ')}</span></div><div class="dr"><button class="dgo${mine?' done':''}" type="button" id="dailyGo">${mine?DL('Paranna','Improve'):DL('Aja','Drive')}</button><small>⏱ ${dailyLeft()}</small></div>`;
+  dresUpdate();
   el.hidden=false;}
 $('daily').addEventListener('click',e=>{if(!e.target.closest('#dailyGo'))return;const p=dailyPick();if(duel)exitDuel();
   if(trackId!==p.tid)selectTrack(p.tid);if(carId!==p.cid)selectCar(p.cid);
   if(lbScope!=='day'){lbScope='day';lbSeg();}lbLoad();setTimeout(()=>{if(state==='menu'||state==='done')startRace();},60);});
 function dailyAfterRun(total){if(!isDailySel()||duel||campRun)return'';const L=dailyLog(),k=dayKey(),first=!L[k];
   if(!L[k]||total<L[k])L[k]=total;const keep=Object.keys(L).sort().slice(-60);saveJSON(DAILY,Object.fromEntries(keep.map(x=>[x,L[x]])));
-  renderDaily();setTimeout(()=>dailyRankLoad(true),2500);const st=dailyStreak();
-  return `<div class="dres">📅 <b>${DL('Päivän haaste','Daily challenge')}</b> · ${first?DL('ajettu!','done!'):DL('paras tänään ','best today ')+fmt(L[k],2)}${st>1?` · <span class="fire">🔥 ${st} ${DL('päivää putkeen','days in a row')}</span>`:''}</div>`;}
+  renderDaily();setTimeout(()=>{dresWait=false;dailyRankLoad(true).then(dresUpdate);},2500);
+  dresStreak=dailyStreak();dresWait=true;return `<div class="dres" id="dres">${dresHtml()}</div>`;}
+var dresStreak=0,dresWait=false;
+function dresHtml(){let cl=false;try{cl=!!(cloud&&cloud.user);}catch(e){}const st=dresStreak>1?` · <span class="fire">🔥 ${dresStreak} ${DL('päivää putkeen','days in a row')}</span>`:'';
+  const r=dRank&&dRank.me&&!dresWait?`${DL('sija','rank')} <b>#${dRank.me}/${dRank.total}</b>`:cl?DL('sijoitus tarkistetaan…','checking rank…'):DL('ajettu!','done!');
+  return `📅 <b>${DL('Päivän haaste','Daily challenge')}:</b> ${r}${st}`;}
+function dresUpdate(){const el=document.getElementById('dres');if(el)el.innerHTML=dresHtml();}
 // Maiden avaamisjärjestys: Japani ja Suomi auki heti, muut aukeavat mitalipisteillä (pronssi 1, hopea 2, kulta 3).
 // Maa pysyy auki, kun se on kerran avattu tai sillä on jo ajettu aika. Kaksintaistelu ja MM-kausi ohittavat lukon
 const UNLOCK={kaupunki:0,suomi:0,ruotsi:4,kenia:10,monte:18,wales:28},UNL='sladi-unl';
@@ -4552,10 +4559,10 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='1.0.48';
+const APP_VERSION='1.0.49';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'4.12.2026',v:'1.0.48',items:[
+  {d:'4.12.2026',v:'1.0.49',items:[
     'Päivän haaste: joka päivä yksi EK ja auto, sama kaikille. Aja-välilehden kortista pääsee suoraan ajamaan, ja kortti näyttää parhaan aikasi, sijoituksesi ja putken. Lukitut maat ovat haasteessa auki. Toplistassa on uusi Tänään-näkymä.',
     'Moottorin ääni kiertää korkeammalle: kierrokset pysyvät vaihtojen jälkeen ylhäällä, ja ääni on kirkkaampi kaikilla autoilla.',
     'Valmentajan vinkki pysäyttää ajon, ja ajo jatkuu, kun napautat vinkkiä.',
