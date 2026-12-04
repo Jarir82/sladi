@@ -4117,16 +4117,16 @@ function rearEdge(){const p=sample(car.s),ch=Math.cos(car.h),sh=Math.sin(car.h),
 let curbT=0;
 // Autokohtainen moottoriääni: base = perustaajuus (Hz), drive = särö, am = sytytyspulssien voimakkuus, cut = suotimen avautuminen, turbo
 const ENGINE={
-  kupla:{base:30,span:3.0,drive:3.0,am:0.32,cut:2000,body:9,turbo:false,gears:4,rasp:0.05,rf:900},
-  coupe:{base:36,span:3.6,drive:4.2,am:0.16,cut:3200,body:6,turbo:false,gears:5,rasp:0.08,rf:1200},
-  urheilu:{base:40,span:3.9,drive:5.5,am:0.1,cut:4200,body:7,turbo:true,gears:5,rasp:0.1,rf:1500}
+  kupla:{base:32,span:3.7,drive:3.0,am:0.32,cut:2600,body:9,turbo:false,gears:4,rasp:0.05,rf:900},
+  coupe:{base:40,span:4.5,drive:4.2,am:0.16,cut:4200,body:6,turbo:false,gears:5,rasp:0.08,rf:1200},
+  urheilu:{base:44,span:4.9,drive:5.5,am:0.1,cut:5400,body:7,turbo:true,gears:5,rasp:0.1,rf:1500}
 };
 // Vaihteet: nopeus jaetaan vaihteisiin, kierrokset nousevat vaihteen sisällä ja putoavat vaihtaessa
 function engineRpm(r,gears){
   const edges=gears===4?[0,0.24,0.48,0.74,1.01]:[0,0.18,0.36,0.55,0.76,1.01];
   let g=1;while(g<gears&&r>edges[g])g++;
   const x=Math.min(1,(r-edges[g-1])/(edges[g]-edges[g-1]));
-  const lo=g===1?0.22:0.5;
+  const lo=g===1?0.25:0.66;   // vaihteen jälkeen kierrokset jäävät korkealle, kuten rallissa
   return{rpm:lo+(1-lo)*x,gear:g};
 }
 // Lyhyt kohinapurske: paukahdukset kaasua nostaessa ja turbon puhallus
@@ -4509,10 +4509,11 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='1.0.46';
+const APP_VERSION='1.0.47';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'4.12.2026',v:'1.0.46',items:[
+  {d:'4.12.2026',v:'1.0.47',items:[
+    'Moottorin ääni kiertää korkeammalle: kierrokset pysyvät vaihtojen jälkeen ylhäällä, ja ääni on kirkkaampi kaikilla autoilla.',
     'Valmentajan vinkki pysäyttää ajon, ja ajo jatkuu, kun napautat vinkkiä.',
     'Uusi aloitus: ensimmäisellä avauksella yksi tervetuloruutu ja suoraan ajamaan Suomen EK1:lle. Valmentaja neuvoo kolmella ensimmäisellä ajolla (kaasu, jarrutus ennen tiukkaa mutkaa, pitomittari, ulosajo). Jos peli avataan ensimmäistä kertaa kaverin kisalinkistä tai kutsusta, ruutu kertoo kuka haastaa tai kutsui ja vie suoraan kisaan.',
     'Maiden avaamisjärjestys: Japani ja Suomi ovat auki heti. Ruotsi aukeaa 4, Kenia 10, Monte Carlo 18 ja Wales 28 mitalipisteellä (pronssi 1, hopea 2, kulta 3). Maat, joilla olet jo ajanut, pysyvät auki. MM-kaudella voi ajaa kaikki maat, ja kun ajat maan rallin maaliin, maa aukeaa myös vapaaseen ajoon. Kaverin kaksintaistelut voi ajaa aina.',
