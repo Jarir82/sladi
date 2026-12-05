@@ -75,7 +75,7 @@ body{background:#3f6a2d radial-gradient(circle at 50% 40%,#5d8a3e,#2f5222 75%)}
 #launch .lights i.go{background:#3ddc6a;box-shadow:0 0 16px rgba(61,220,106,.85)}
 #launch .rev{position:relative;width:100%;height:16px;border-radius:8px;background:#2a2d33;overflow:hidden}
 #launch .rev #revFill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#4b5563,#9aa1ad)}
-#launch .rev .band{position:absolute;top:0;bottom:0;left:72%;width:8%;background:rgba(61,220,106,.9);box-shadow:0 0 10px rgba(61,220,106,.6)}
+#launch .rev .band{position:absolute;top:0;bottom:0;left:74%;width:4%;background:rgba(61,220,106,.9);box-shadow:0 0 10px rgba(61,220,106,.6)}
 #launch .rev .red{position:absolute;top:0;bottom:0;left:92%;right:0;background:rgba(232,53,43,.85)}
 #launch .rev #revNeedle{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:#fff;border-radius:2px;box-shadow:0 0 6px rgba(0,0,0,.6)}
 #launch.good .rev #revFill{background:linear-gradient(90deg,#4b5563,#3ddc6a)}
@@ -3485,7 +3485,7 @@ function ghostOf(store,type,color){if(!store[type]){store[type]=makeCar(color,tr
 function setCarMesh(){DMG.list=null;DMG.lvl=0;if(carMesh)scene.remove(carMesh);carMesh=makeCar(CARS[carId].color,false,carId);dirtCar(carMesh);}
 
 // ---------- Pelilogiikka: auto kulkee valmista reittiä, pelaaja säätää vain vauhtia ----------
-const COAST=2, GRIP=8, PHYS='6', PRE=180;
+const COAST=2, GRIP=8, PHYS='7', PRE=180;
 // Mäet: GV = painovoiman vaikutus, SLV = kuinka paljon kaltevuus muuttaa huippunopeutta, AIR = pito/teho ilmassa
 const GV=4, SLV=1.0, AIRF=0.35, WATERD=1.6;   // PRE: lähtövalojen kesto askelina (3 s); kierrokset lasketaan osana ajoa   // PHYS: fysiikan versio, haasteet vertailukelpoisia vain saman version sisällä
 function sample(s){
@@ -3537,7 +3537,7 @@ function crashCar(c){
 // Sama funktio ajaa sekä pelaajan auton että haamut, joten painalluksista saadaan aina täsmälleen sama ajo.
 // Lähtö: valojen aikana kaasu nostaa kierroksia ja rajoitin katkaisee yläpäässä. Vihreän syttyessä kierrokset ratkaisevat
 // ensimmäisen sekunnin kiihtyvyyden: kapea vihreä alue = täydellinen lähtö, liian korkeat = renkaat sutivat.
-const LAUNCH_LO=0.72,LAUNCH_HI=0.80;
+const LAUNCH_LO=0.74,LAUNCH_HI=0.78;
 function launchFor(r){
   if(r<0.3)return[1,0];
   if(r<LAUNCH_LO){const f=(r-0.3)/(LAUNCH_LO-0.3),m=1+0.55*f*f;return[m,m>1.35?2:1];}
@@ -3638,13 +3638,13 @@ function simulate(inputs,cid=carId){
 
 // Jarrutusjäljet
 const SKMAX=900;
-const skid=new THREE.InstancedMesh(new THREE.PlaneGeometry(0.17,0.36).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:'#1b1b1e',transparent:true,opacity:0.4,depthWrite:false}),SKMAX);
+const skid=new THREE.InstancedMesh(new THREE.PlaneGeometry(0.2,0.38).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:'#1b1b1e',transparent:true,opacity:0.58,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),SKMAX);
 skid.count=0;skid.frustumCulled=false;scene.add(skid);
 let skIdx=0,skN=0;
 const skM=new THREE.Matrix4(),skQ=new THREE.Quaternion(),skP=new THREE.Vector3(),skS=new THREE.Vector3(1,1,1),yAx=new THREE.Vector3(0,1,0);
 function addSkids(brakeOn){
   if(car.crashT>0||car.steps%2)return;
-  if(!(Math.abs(car.yaw)>0.35||(brakeOn&&car.v>5)))return;
+  if(!(Math.abs(car.yaw)>0.27||(brakeOn&&car.v>5)))return;
   const sh=Math.sin(car.h),ch=Math.cos(car.h);
   // Mäillä jälki takarenkaan kohdalle tien pintaan ja rinteen suuntaisesti kallistettuna (car.y nollautuu fysiikassa, joten korkeus luetaan profiilista)
   let ry=0;
@@ -4783,10 +4783,13 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='1.0.73';
+const APP_VERSION='1.0.76';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'5.12.2026',v:'1.0.73',items:[
+  {d:'5.12.2026',v:'1.0.76',items:[
+    'Renkaanjäljet näkyvät selvemmin: ne ovat tummemmat ja leveämmät, ja niitä jää jo pienemmästä sladista.',
+    'Ajon aikaiset vinkit näytetään vain kerran: sama vinkki ei enää tule uudelleen seuraavissa ajoissa.',
+    'Täydellisen lähdön vihreä alue kierroksissa on puolet kapeampi, joten täydellinen lähtö vaatii tarkkuutta. Ajat ja toplistat alkoivat tämän takia alusta.',
     'Hypyn säätö poistettiin: ilmassa kaasu ja jarru eivät enää ohjaa keulaa, eikä alastulo vaikuta vauhtiin. Ajat ja toplistat alkoivat tämän takia alusta, ja hyppyratojen mitalirajat laskettiin uudelleen.',
     'Pitomittari on nyt isona kaasu- ja jarrupolkimen yläpuolella, joten sitä on helpompi seurata ajon aikana. Nopeus näkyy polkimien välissä.',
     'Sladi-bonus: pitomittarissa on kultainen alue. Kun ajat mutkan sen kohdalla kaasu pohjassa, palkit hehkuvat kultaisina ja auto kiihtyy mutkasta hieman nopeammin. Liian iso sladi (punainen) hidastaa. Ajat ja toplistat alkoivat tämän takia alusta, ja mitalirajat laskettiin uudelleen.',
@@ -5023,13 +5026,15 @@ const coachN=()=>{try{return +localStorage.getItem(COACH_K)||0;}catch(e){return 
 // Vinkki pysäyttää ajon; jatkuu, kun pelaaja painaa kaasua tai jarrua (uusi painallus)
 function coachShow(html,sec,noPause){const el=$('coach'),go=noPause?'':`<em class="cgo">▶ ${L2('Napauta jatkaaksesi','Tap to continue')}</em>`;
   if(coachMsg!==html){el.innerHTML=html+go;coachMsg=html;}el.classList.add('show');coachT=sec||2.2;
-  if(!noPause&&(state==='race'||state==='count')){coachPaused=true;el.classList.add('tap');}}
+  if(!noPause&&(state==='race'||state==='count')){coachPaused=true;el.classList.add('tap');}coachSave();}
+// Jokainen vinkki näytetään vain kerran: nähdyt vinkit muistetaan ajosta toiseen
+function coachSave(){try{const o={};for(const k of['count','gas','grip','fin','crash','brk'])if(coachSeen[k])o[k]=1;localStorage.setItem(COACH_K+'-seen',JSON.stringify(o));}catch(e){}}
 // Jatketaan vain napauttamalla vinkkiä (tai Enterillä), ettei kaasu tai jarru ohita sitä vahingossa
 function coachResume(){if(!coachPaused)return;coachPaused=false;coachHide();}
 $('coach').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();coachResume();});
 addEventListener('keydown',e=>{if(coachPaused&&e.code==='Enter'){e.preventDefault();e.stopImmediatePropagation();coachResume();}},true);
 function coachHide(){$('coach').classList.remove('show','tap');coachMsg='';coachT=0;coachPaused=false;}
-function coachStart(){coachHide();coachSeen={};coachHold=0;coachFirst=coachN()===0;coachOn=coachN()<3&&!campRun;}
+function coachStart(){coachHide();coachSeen={};try{const o=JSON.parse(localStorage.getItem(COACH_K+'-seen')||'{}');for(const k in o)coachSeen[k]=1;if(o.crash)coachSeen.crash=2;if(o.brk)coachSeen.brk=3;}catch(e){}coachHold=0;coachFirst=coachN()===0;coachOn=coachN()<3&&!campRun;}
 function coachEv(e){if(!coachOn)return;if(e==='crash'){coachSeen.crash=(coachSeen.crash||0)+1;if(coachSeen.crash<=2)coachShow(L2('Liian kovaa! <span class="r">Jarruta</span> ennen mutkaa<small>Vasen puoli = jarru</small>','Too fast! <span class="r">Brake</span> before the corner<small>Left side = brake</small>'),2.6);}}
 function coachFinish(){if(!coachOn)return;coachHide();const n=coachN()+1;try{localStorage.setItem(COACH_K,String(n));}catch(e){}
   if(coachFirst){const tip=`<p class="ctip">🏁 ${L2('<b>Hienoa, ensimmäinen EK ajettu!</b> Paranna aikaa ja tavoittele mitaleja: pronssi, hopea ja kulta. Mitaleista kertyy pisteitä, joilla aukeavat uudet maat. Voit myös haastaa kaverin samaan EK:hon.','<b>Great, first stage done!</b> Improve your time and go for medals: bronze, silver and gold. Medals earn points that unlock new countries. You can also challenge a friend on the same stage.')}</p>`;
