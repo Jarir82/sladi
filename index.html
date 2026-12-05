@@ -50,7 +50,7 @@ body{background:#3f6a2d radial-gradient(circle at 50% 40%,#5d8a3e,#2f5222 75%)}
 #rpBar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(30px + env(safe-area-inset-bottom));z-index:6;display:flex;align-items:center;gap:12px;background:rgba(14,16,20,.78);border-radius:999px;padding:6px 6px 6px 16px;color:#fff;font-weight:800;letter-spacing:.08em}
 #rpBar[hidden]{display:none}#rpBar .rec{white-space:nowrap;color:#ff5a4a;animation:finPulse 1.4s ease-in-out infinite}
 #rpBar button{white-space:nowrap;background:#2a2f39;color:#fff;border:0;border-radius:999px;font:700 14px Rubik,sans-serif;padding:8px 14px;min-height:40px;cursor:pointer;letter-spacing:0}
-#stage.replay #controls,#stage.replay #dash{display:none}
+#stage.replay #controls,#stage.replay #dash,#stage.replay #lfx{display:none}
 #stage.fin #dash,#stage.fin .pedal,#stage.fin #pbar{opacity:0;transition:opacity .4s;pointer-events:none}
 @keyframes finIn{from{opacity:0}to{opacity:1}}
 #finScr .fpan{width:100%;max-width:420px;text-align:center;color:#fff}
@@ -113,15 +113,15 @@ body{background:#3f6a2d radial-gradient(circle at 50% 40%,#5d8a3e,#2f5222 75%)}
 #delta{top:calc(max(10px,env(safe-area-inset-top)) + 70px)}
 #lmsg{top:calc(max(10px,env(safe-area-inset-top)) + 74px)}
 #fps{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 140px)}
-#dash{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 14px 9px;background:rgba(12,14,18,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.1);border-radius:18px;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+#dash{position:absolute;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 44px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 14px 9px;background:rgba(12,14,18,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.1);border-radius:18px;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.25)}
 #dash .spd{display:flex;align-items:baseline;gap:4px;line-height:1}
 #dash .spd b{font:italic 900 30px/1 Rubik,sans-serif;color:#fff;font-variant-numeric:tabular-nums;min-width:58px;text-align:right}
 #dash .spd small{font-size:11px;font-weight:700;color:#a9b0bc}
-#dash .grip{display:flex;align-items:center;gap:7px}
-#dash .grip span{font-size:9.5px;font-weight:800;letter-spacing:.1em;color:#a9b0bc}
-.segs{display:flex;gap:2px}.segs i{width:7px;height:9px;border-radius:2px;background:rgba(255,255,255,.14);transition:background .08s}
+#dash .grip{display:flex;flex-direction:column-reverse;align-items:center;gap:3px}
+#dash .grip span{font-size:8.5px;font-weight:800;letter-spacing:.1em;color:#a9b0bc}
+.segs{display:flex;gap:3px;align-items:flex-end}.segs i{width:10px;height:20px;border-radius:3px;background:rgba(255,255,255,.18);transition:background .08s}
 .segs i.g{background:#3ddc6a}.segs i.y{background:#ffd23f}.segs i.r{background:#ff4d3d}
-.segs i.z{box-shadow:inset 0 0 0 1px rgba(255,210,63,.75)}.segs i.k{background:#ffcf33;box-shadow:0 0 6px 1px rgba(255,200,40,.9)}
+.segs i.z{box-shadow:inset 0 0 0 2px rgba(255,210,63,.85)}.segs i.k{background:#ffcf33;box-shadow:0 0 6px 1px rgba(255,200,40,.9)}.segs.lp i{animation:lpf .9s ease-out}.segs.lh i{animation:lhf .9s ease-out}#dash.lp{animation:dlp .9s ease-out}#dash.lh{animation:dlh .9s ease-out}@keyframes dlp{0%{transform:translateX(-50%) scale(1)}15%{transform:translateX(-50%) scale(1.22);border-color:#ffd23f;box-shadow:0 0 26px 6px rgba(255,200,40,.75)}50%{border-color:#ffd23f;box-shadow:0 0 18px 3px rgba(255,200,40,.5)}100%{transform:translateX(-50%) scale(1)}}@keyframes dlh{0%{transform:translateX(-50%) scale(1)}15%{transform:translateX(-50%) scale(1.15);border-color:#e0483a;box-shadow:0 0 22px 5px rgba(230,60,40,.7)}50%{border-color:#e0483a}100%{transform:translateX(-50%) scale(1)}}#lfx{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:5}#lfx.lp{animation:vfx .9s ease-out;box-shadow:inset 0 0 90px 20px rgba(255,200,40,.55)}#lfx.lh{animation:vfx .9s ease-out;box-shadow:inset 0 0 90px 20px rgba(220,50,40,.5)}@keyframes vfx{0%{opacity:0}12%{opacity:1}100%{opacity:0}}@keyframes lpf{0%,55%{background:#ffe680;box-shadow:0 0 8px 2px rgba(255,210,60,.95)}}@keyframes lhf{0%,55%{background:#e0483a;box-shadow:0 0 6px 1px rgba(230,60,40,.8)}}
 #gripBar.over .segs i.r{animation:gflash .25s steps(2) infinite}@keyframes gflash{50%{background:#ffb3a8}}
 #gripBar.over span{color:#ff6b5b}
 #controls{bottom:max(14px,env(safe-area-inset-bottom));padding:0 12px}
@@ -131,7 +131,7 @@ body{background:#3f6a2d radial-gradient(circle at 50% 40%,#5d8a3e,#2f5222 75%)}
 .pedal.gas.on{transform:scale(.93) translateY(3px);background:linear-gradient(180deg,rgba(61,220,106,.62),rgba(40,150,70,.42));border-color:#7dff9f;box-shadow:0 0 28px rgba(61,220,106,.55)}
 .pedal.br.on{transform:scale(.93) translateY(3px);background:linear-gradient(180deg,rgba(255,90,74,.62),rgba(190,50,40,.42));border-color:#ff9d8f;box-shadow:0 0 28px rgba(255,90,74,.5)}
 .pedal.on svg{stroke:#fff}
-@media (max-width:360px){.htime{font-size:22px;min-width:110px;padding:7px 12px}.pedal{width:74px;height:104px}.pedal.gas{height:112px}#dash .spd b{font-size:26px}}
+@media (max-width:360px){.htime{font-size:22px;min-width:110px;padding:7px 12px}.pedal{width:74px;height:104px}.pedal.gas{height:112px}#dash .spd b{font-size:26px}.segs i{width:9px;height:18px}.segs{gap:2px}}
 /* ----- Välilehtien viilaus ----- */
 .tdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--t);margin-right:5px;vertical-align:0;box-shadow:0 0 0 2px rgba(255,255,255,.08)}
 .li .r small{font-size:11px;color:#8a919d;font-variant-numeric:tabular-nums}
@@ -650,7 +650,7 @@ button.li{cursor:pointer}button.li:focus-visible{outline:3px solid #ffd23f;outli
     <div class="pedal br" id="btnBrake"><svg viewBox="0 0 44 52" aria-hidden="true"><rect x="3" y="6" width="38" height="40" rx="9"/><path d="M11 17h22M11 26h22M11 35h22"/></svg><span>JARRU</span></div>
     <div class="pedal gas" id="btnGas"><svg viewBox="0 0 44 52" aria-hidden="true"><rect x="9" y="2" width="26" height="48" rx="8"/><path d="M15 12h14M15 20h14M15 28h14M15 36h14"/></svg><span>KAASU</span></div>
   </div>
-  <div id="dash"><div class="spd"><b id="spd">0</b><small>km/h</small></div><div class="grip" id="gripBar"><span>PITO</span><div class="segs" id="gripSegs"></div></div></div>
+  <div id="lfx"></div><div id="dash"><div class="spd"><b id="spd">0</b><small>km/h</small></div><div class="grip" id="gripBar"><span>PITO</span><div class="segs" id="gripSegs"></div></div></div>
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -3970,8 +3970,10 @@ function coast(){const pk=HY?sample(car.s).k:0;if(HY){car.gf=1+pk*car.v*car.v/GV
   if(car.air)car.pa=Math.max(-0.8,car.pa-0.35*DT);else car.airT=0;if(!(pk<-0.015&&car.v>2))car.v=Math.max(0,car.v-9*DT);car.yaw*=0.9;car.lat*=0.97;car.load=0;car.s=Math.min(L-1,car.s+car.v*DT);poseOnTrack(car);}
 let countShown='';
 // Alastulon palaute: lyhyt teksti ruudulle (täydellinen / pehmeä / kova)
-function landMsg(q){if(rp&&false)return;const t=q===3?'TÄYDELLINEN ALASTULO!':q===1?'KOVA ALASTULO':'';if(q===1){buzz([70,40,70]);if(fxReady)shake=Math.max(shake,0.5);}
-  if(!t)return;setCount(t);setTimeout(()=>{if(countShown===t)setCount('');},900);if(q===3)addStat('perfLand');}
+function landMsg(q){if(q===1){buzz([70,40,70]);if(fxReady)shake=Math.max(shake,0.5);}else if(q===3){buzz(25);addStat('perfLand');}
+  if(q===2)return;const c=q===3?'lp':'lh';clearTimeout(landMsg.t);
+  for(const id of['gripSegs','dash','lfx']){const g=$(id);g.classList.remove('lp','lh');void g.offsetWidth;g.classList.add(c);}
+  landMsg.t=setTimeout(()=>{for(const id of['gripSegs','dash','lfx'])$(id).classList.remove('lp','lh');},900);}
 function setCount(t){const el=$('count');if(t===countShown)return;countShown=t;
   if(t==='3'||t==='2'||t==='1')beep(520,0.14);else if(t==='AJA!')beep(1040,0.3);else if(t==='ULOS!'){thud();buzz([50,30,90]);}
   el.textContent=t;el.classList.toggle('long',t.length>6);el.classList.toggle('show',!!t);el.classList.toggle('warn',t==='ULOS!');}
@@ -4790,10 +4792,12 @@ function renderFriends(){
 }
 // ---------- Versiot ja päivitykset ----------
 // Uusin ylimpänä. Kun lisäät version, päivitä myös APP_VERSION: pelaajalle näytetään Uutta-merkki, kunnes hän avaa listan.
-const APP_VERSION='1.0.67';
+const APP_VERSION='1.0.71';
 // Yksi merkintä per päivä: saman päivän muutokset lisätään samaan merkintään ja v = päivän viimeisin versio
 const CHANGELOG=[
-  {d:'5.12.2026',v:'1.0.67',items:[
+  {d:'5.12.2026',v:'1.0.71',items:[
+    'Pitomittari on isompi ja selvempi ja hieman ylempänä, joten sitä on helpompi seurata ajon aikana.',
+    'Hypyn alastulosta ei enää tule tekstiä. Täydellisessä alastulossa mittaristo pomppaa ja hehkuu kultaisena ja ruudun reunat välähtävät kultaisina, kovassa alastulossa samoin punaisena.',
     'Sladi-bonus: pitomittarissa on kultainen alue. Kun ajat mutkan sen kohdalla kaasu pohjassa, palkit hehkuvat kultaisina ja auto kiihtyy mutkasta hieman nopeammin. Liian iso sladi (punainen) hidastaa. Ajat ja toplistat alkoivat tämän takia alusta, ja mitalirajat laskettiin uudelleen.',
     'F-ryhmän pitoa parannettiin (1,00 → 1,05), joten se on nyt joka EK:lla Historicia nopeampi. Ajat ja toplistat alkoivat tämän takia vielä kerran alusta, ja F-ryhmän mitalirajat laskettiin uudelleen.',
     'Uusi ajofysiikka. Hypyt: ilmassa kaasu nostaa ja jarru laskee keulaa, ja oikea asento antaa pehmeän tai täydellisen alastulon, kun taas väärä asento vie vauhtia. Painonsiirto: jarrutus juuri ennen mutkaa parantaa pitoa hetkeksi. Pinnat eroavat selvemmin: asfaltilla paras pito ja jarrutus, jäällä ja mudassa pitkät jarrutusmatkat. Uuden fysiikan takia ajat ja toplistat alkoivat alusta ja mitalirajat laskettiin uudelleen.',
